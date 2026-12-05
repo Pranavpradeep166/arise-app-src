@@ -5,10 +5,10 @@ import { StyleProp, ViewStyle } from 'react-native';
 
 const BASE = 'https://arise-app.arise-push.workers.dev/lottie/';
 
-export type MomentName = 'levelup';
+export type MomentName = 'levelup' | 'badge';
 
-export function LottieMoment({ name, style }: { name: MomentName; style?: StyleProp<ViewStyle> }) {
-  return <LottieView source={{ uri: `${BASE}${name}.json` }} autoPlay loop={false} resizeMode="cover" style={style} />;
+export function LottieMoment({ name, style, fit = 'cover' }: { name: MomentName; style?: StyleProp<ViewStyle>; fit?: 'cover' | 'contain' }) {
+  return <LottieView source={{ uri: `${BASE}${name}.json` }} autoPlay loop={false} resizeMode={fit} style={style} />;
 }
 
 export const preloadMoments = () => {};

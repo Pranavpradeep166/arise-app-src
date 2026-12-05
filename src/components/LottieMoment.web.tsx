@@ -2,10 +2,10 @@
 import { createElement, useEffect, useRef } from 'react';
 import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 
-export type MomentName = 'levelup';
+export type MomentName = 'levelup' | 'badge';
 const url = (name: MomentName) => `/lottie/${name}.json`;
 
-export function LottieMoment({ name, style }: { name: MomentName; style?: StyleProp<ViewStyle> }) {
+export function LottieMoment({ name, style, fit = 'cover' }: { name: MomentName; style?: StyleProp<ViewStyle>; fit?: 'cover' | 'contain' }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let dead = false;
@@ -18,19 +18,19 @@ export function LottieMoment({ name, style }: { name: MomentName; style?: StyleP
         loop: false,
         autoplay: true,
         path: url(name),
-        rendererSettings: { preserveAspectRatio: 'xMidYMid slice' },
+        rendererSettings: { preserveAspectRatio: fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet' },
       });
     });
     return () => {
       dead = true;
       anim?.destroy();
     };
-  }, [name]);
+  }, [name, fit]);
   return createElement('div', { ref: host, 'aria-hidden': true, style: { pointerEvents: 'none', ...(StyleSheet.flatten(style) as object) } });
 }
 
 /** Fetches the files once in the background, so the first level-up plays without waiting. */
-export function preloadMoments(names: MomentName[] = ['levelup']) {
+export function preloadMoments(names: MomentName[] = ['levelup', 'badge']) {
   const go = () => names.forEach((n) => fetch(url(n)).catch(() => {}));
   const w = window as unknown as { requestIdleCallback?: (cb: () => void) => void };
   if (w.requestIdleCallback) w.requestIdleCallback(go);

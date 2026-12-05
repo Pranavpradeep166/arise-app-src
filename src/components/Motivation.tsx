@@ -13,6 +13,7 @@ import { Record_, useStore } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
 import { Emblem } from './art';
 import { ChestAnimation } from './ChestAnimation';
+import { LottieMoment } from './LottieMoment';
 import { Bar, Button, Flourish, Panel } from './ui';
 
 const success = () => Platform.OS !== 'web' && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -167,7 +168,8 @@ export function RankUp() {
         >
           <Panel title="Trial Cleared" accent={colors.gold}>
             <Text style={styles.rankKicker}>{trial?.name ?? 'Trial'} complete</Text>
-            <View style={{ alignItems: 'center', marginVertical: space.lg }}>
+            <View style={{ alignItems: 'center', justifyContent: 'center', marginVertical: space.lg }}>
+              {reduced ? null : <LottieMoment name="badge" fit="contain" style={styles.badgeFx} />}
               <Animated.View
                 style={
                   reduced
@@ -309,6 +311,7 @@ const styles = StyleSheet.create({
   trialName: { ...type.title, color: colors.text },
   trialTask: { ...type.sub, color: colors.textDim, marginTop: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(7,5,13,0.86)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  badgeFx: { position: 'absolute', width: 300, height: 300 },
   rankKicker: { fontFamily: fonts.displayRegular, fontSize: 13, letterSpacing: 1.2, color: colors.gold, textAlign: 'center' },
   rankTitle: { fontFamily: fonts.displayHeavy, fontSize: 40, color: colors.text, textAlign: 'center' },
   rankSub: { ...type.body, color: colors.textDim, textAlign: 'center', marginVertical: space.sm },
