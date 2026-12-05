@@ -42,3 +42,6 @@ yarn-error.*
 
 # Claude local settings
 .claude/settings.local.json
+
+# Browser 'save page' leftovers next to the logo
+assets/arise_logo_files/

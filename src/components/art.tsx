@@ -1,6 +1,6 @@
 // Hand-drawn (in code) System art: rune circle emblem, tab icons, stat radar and drifting embers.
 import { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { colors, fonts, glow } from '../lib/theme';
@@ -73,6 +73,29 @@ export function Emblem({ size = 132, rank, color = colors.primary }: { size?: nu
           <NeonPath d={d} color={color} width={1.4} fill={`${color}22`} />
         </Svg>
         <Text style={[styles.rank, { fontSize: s * 0.46, color: colors.text, textShadowColor: color }]}>{rank}</Text>
+      </View>
+    </RuneRing>
+  );
+}
+
+/** The hunter's portrait inside the rune circle, with a small rank crest at the bottom. */
+export function Avatar({ size = 150, rank, color = colors.primary }: { size?: number; rank: string; color?: string }) {
+  const d = size * 0.6;
+  const b = size * 0.22;
+  const hex = `M${b / 2},1.5 L${b - 1.5},${b * 0.28} V${b * 0.72} L${b / 2},${b - 1.5} L1.5,${b * 0.72} V${b * 0.28} Z`;
+  return (
+    <RuneRing size={size} color={color}>
+      <View style={{ width: d, height: d }} accessible accessibilityLabel={`Hunter portrait, rank ${rank}`}>
+        <Image
+          source={require('../../assets/avatar.jpg')}
+          style={{ width: d, height: d, borderRadius: d / 2, borderWidth: 1.5, borderColor: colors.glow }}
+        />
+        <View style={{ position: 'absolute', width: b, height: b, left: (d - b) / 2, bottom: -b * 0.45, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={b} height={b} style={StyleSheet.absoluteFill}>
+            <Path d={hex} stroke={color} strokeWidth={1.4} fill={colors.bg} />
+          </Svg>
+          <Text style={[styles.rank, { fontSize: b * 0.46, color: colors.text }]}>{rank}</Text>
+        </View>
       </View>
     </RuneRing>
   );

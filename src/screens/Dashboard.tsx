@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, G, Image as SvgImage, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
-import { Embers, Emblem, Radar } from '../components/art';
+import { Avatar, Embers, Radar } from '../components/art';
 import { Bar, Flourish, NeonPath, Panel, PressScale } from '../components/ui';
 import { Achievement, achievements } from '../lib/achievements';
 import { weekStart } from '../lib/checkin';
@@ -99,7 +99,7 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
       {/* Hero: the hunter's crest */}
       <View style={styles.hero}>
         <Embers count={12} height={170} />
-        <Emblem size={150} rank={rank.rank} />
+        <Avatar size={150} rank={rank.rank} />
         <Text style={styles.name} numberOfLines={1}>
           {s.profile.name || 'Hunter'}
         </Text>
