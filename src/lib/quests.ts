@@ -2,7 +2,7 @@
 // Rule-based for v1; later the AI "System" will personalise these.
 
 import { Mode, Prescription, TrainingSlot, adaptExercise } from './adaptive';
-import { Equipment, Profile, Stat, nutritionTargets, parseDay } from './game';
+import { Equipment, Profile, Stat, addDays, nutritionTargets, parseDay } from './game';
 
 export type QuestKind = 'training' | 'nutrition' | 'recovery' | 'penalty';
 
@@ -94,28 +94,62 @@ const PROGRAM: Record<Equipment, Record<'upperA' | 'lowerA' | 'upperB' | 'lowerB
   },
 };
 
-// Mon..Sun  (JS getDay: 0 = Sunday)
-const WEEK: Record<number, { key: keyof (typeof PROGRAM)['gym'] | 'recovery' | 'rest'; name: string; sub: string }> = {
+type Done = Record<string, string[]>;
+type DayType = TrainingSlot | 'recovery' | 'flex' | 'rest';
+
+// Mon..Sun  (JS getDay: 0 = Sunday). Sunday is always rest: the gym is closed.
+// Saturday is a flex day: it runs any session missed Monday to Friday, otherwise it's active recovery.
+const WEEK: Record<number, { key: DayType; name: string; sub: string }> = {
   1: { key: 'upperA', name: 'Upper A', sub: 'Width — lats & side delts' },
   2: { key: 'lowerA', name: 'Lower A', sub: 'Foundation — squat pattern' },
   3: { key: 'recovery', name: 'Active Recovery', sub: 'Walk, hang, mobilise' },
   4: { key: 'upperB', name: 'Upper B', sub: 'Frame — pull-ups & press' },
   5: { key: 'lowerB', name: 'Lower B', sub: 'Power — hinge pattern' },
-  6: { key: 'recovery', name: 'Active Recovery', sub: 'Walk, hang, mobilise' },
-  0: { key: 'rest', name: 'Rest Day', sub: 'Eat, sleep, grow' },
+  6: { key: 'flex', name: 'Active Recovery', sub: 'Walk, hang, mobilise · nothing to catch up' },
+  0: { key: 'rest', name: 'Rest Day', sub: 'Gym closed · eat, sleep, grow' },
 };
 
-/** Which workout falls on a day, or null for recovery / rest days. */
-export function slotOf(key: string): TrainingSlot | null {
-  const k = WEEK[parseDay(key).getDay()].key;
-  return k === 'recovery' || k === 'rest' ? null : k;
+const isSlot = (k: DayType): k is TrainingSlot => k !== 'recovery' && k !== 'flex' && k !== 'rest';
+
+/** Display name and subtitle of each workout. */
+export const SLOT_INFO = Object.fromEntries(
+  Object.values(WEEK)
+    .filter((v) => isSlot(v.key))
+    .map((v) => [v.key, { name: v.name, sub: v.sub }]),
+) as Record<TrainingSlot, { name: string; sub: string }>;
+
+const trainedOn = (done: Done, key: string) => (done[key] ?? []).some((id) => id.startsWith('ex-'));
+
+/** On Saturday: the first session skipped Monday to Friday of that week, if any. */
+export function catchUpFor(key: string, done: Done, startDate?: string): { slot: TrainingSlot; from: string } | null {
+  if (WEEK[parseDay(key).getDay()].key !== 'flex') return null;
+  for (let i = 5; i >= 1; i--) {
+    const d = addDays(key, -i);
+    if (startDate && d < startDate) continue;
+    const k = WEEK[parseDay(d).getDay()].key;
+    if (isSlot(k) && !trainedOn(done, d)) return { slot: k, from: d };
+  }
+  return null;
 }
 
-/** Weekdays with a workout, for reminders. jsDay: 0 = Sunday. */
+/**
+ * Which workout falls on a day, or null for recovery / rest days.
+ * Pass `done` to include Saturday catch-up sessions; without it you get the fixed weekly split.
+ */
+export function slotOf(key: string, done?: Done, startDate?: string): TrainingSlot | null {
+  const k = WEEK[parseDay(key).getDay()].key;
+  if (isSlot(k)) return k;
+  return done ? (catchUpFor(key, done, startDate)?.slot ?? null) : null;
+}
+
+/** Weekdays with a fixed workout, for reminders. jsDay: 0 = Sunday. */
 export const trainingDays = () =>
   Object.entries(WEEK)
-    .filter(([, v]) => v.key !== 'recovery' && v.key !== 'rest')
+    .filter(([, v]) => isSlot(v.key))
     .map(([d, v]) => ({ jsDay: Number(d), name: v.name }));
+
+/** The exercises of a workout, unadapted: [title, detail, focus]. */
+export const programFor = (equipment: Equipment, slot: TrainingSlot) => PROGRAM[equipment][slot];
 
 export const trainingCount = (equipment: Equipment, slot: TrainingSlot) => PROGRAM[equipment][slot].length;
 
@@ -125,17 +159,25 @@ export function planForDay(
   profile: Profile,
   key: string,
   missedYesterday: boolean,
-  adapt: { prescription?: Prescription; kcalAdjust?: number } = {},
+  adapt: { prescription?: Prescription; kcalAdjust?: number; done?: Done } = {},
 ): DayPlan {
   const date = parseDay(key);
-  const slot = WEEK[date.getDay()];
+  const base = WEEK[date.getDay()];
+  const catchUp = adapt.done ? catchUpFor(key, adapt.done, profile.startDate) : null;
+  const slot: { key: DayType; name: string; sub: string } = catchUp
+    ? {
+        key: catchUp.slot,
+        name: SLOT_INFO[catchUp.slot].name,
+        sub: `Catch-up for ${parseDay(catchUp.from).toLocaleDateString(undefined, { weekday: 'long' })}’s missed session`,
+      }
+    : base;
   const kcalAdjust = adapt.kcalAdjust ?? 0;
   const t = nutritionTargets(profile, kcalAdjust);
   const rx = adapt.prescription ?? { mode: 'base' as Mode, why: '' };
-  const isTraining = slot.key !== 'recovery' && slot.key !== 'rest';
+  const isTraining = isSlot(slot.key);
   const quests: Quest[] = [];
 
-  if (slot.key === 'recovery') {
+  if (slot.key === 'recovery' || slot.key === 'flex') {
     quests.push(
       { id: 'steps', kind: 'recovery', title: 'Walk 8,000 steps', detail: 'Easy pace — helps appetite and recovery', stat: 'AGI', xp: 20 },
       { id: 'hang', kind: 'recovery', title: 'Dead Hang', detail: '3 × 30–45s · decompresses spine, builds grip for pull-ups', stat: 'STR', xp: 15, focus: 'Lats' },
@@ -143,7 +185,7 @@ export function planForDay(
     );
   } else if (slot.key === 'rest') {
     quests.push({ id: 'walk', kind: 'recovery', title: 'Light Walk', detail: '20 min outside', stat: 'AGI', xp: 15 });
-  } else {
+  } else if (isSlot(slot.key)) {
     PROGRAM[profile.equipment][slot.key].forEach(([title, base, focus]) => {
       const { detail, cue } = adaptExercise(base, rx.mode, profile.equipment === 'home');
       quests.push({ id: `ex-${slug(title)}`, kind: 'training', title, detail, focus, cue, stat: 'STR', xp: 15 });

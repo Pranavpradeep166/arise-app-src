@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Embers, Emblem, Radar } from '../components/art';
@@ -5,7 +6,7 @@ import { Bar, Flourish, NeonPath, Panel, PressScale } from '../components/ui';
 import { Achievement, achievements } from '../lib/achievements';
 import { weekStart } from '../lib/checkin';
 import { STATS, STAT_LABEL, addDays, parseDay, rankFor, statValue } from '../lib/game';
-import { useStore, useTodayPlan } from '../lib/store';
+import { useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, glow, space, type } from '../lib/theme';
 
 const STAT_COLOR = { STR: colors.danger, AGI: colors.success, VIT: colors.azure, DIS: colors.violet } as const;
@@ -24,6 +25,7 @@ function isoWeek(key: string) {
 export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
   const s = useStore();
   const plan = useTodayPlan();
+  const week = useWeekPlan();
   if (!s.profile || !plan) return null;
 
   const rank = rankFor(s.level.level);
@@ -140,9 +142,20 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
         ) : (
           <Text style={[styles.daySub, { marginTop: space.md, color: colors.gold }]}>Every quest cleared. The System is satisfied.</Text>
         )}
-        <PressScale onPress={onOpenQuests} accessibilityRole="button" style={styles.link}>
-          <Text style={styles.linkText}>Open quests</Text>
-        </PressScale>
+        {!plan.isTraining && week?.next ? (
+          <Text style={styles.nextSession}>
+            Next session: {week.next.plan.dayName},{' '}
+            {parseDay(week.next.key).toLocaleDateString(undefined, { weekday: 'long' })}
+          </Text>
+        ) : null}
+        <View style={styles.links}>
+          <PressScale onPress={onOpenQuests} accessibilityRole="button" style={styles.link}>
+            <Text style={styles.linkText}>Open quests</Text>
+          </PressScale>
+          <PressScale onPress={() => router.push('/plan')} accessibilityRole="button" style={styles.link}>
+            <Text style={styles.linkText}>Weekly plan</Text>
+          </PressScale>
+        </View>
       </Panel>
 
       <Panel title="Streak" style={{ marginTop: space.xl }}>
@@ -259,6 +272,8 @@ const styles = StyleSheet.create({
   nextRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 34 },
   nextTitle: { ...type.body, fontSize: 15, color: colors.textDim, flex: 1 },
   nextXp: { ...type.section, ...type.num, color: colors.primary, fontWeight: '700' },
+  links: { flexDirection: 'row', gap: space.xl, marginTop: space.xs },
+  nextSession: { ...type.sub, fontSize: 14, color: colors.gold, marginTop: space.md },
   link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: space.xs },
   linkText: { fontFamily: fonts.display, fontSize: 14, letterSpacing: 1.2, color: colors.primary, textTransform: 'uppercase' },
 

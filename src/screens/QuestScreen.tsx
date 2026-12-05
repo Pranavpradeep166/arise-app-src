@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { router } from 'expo-router';
+import { ExerciseList } from '../components/ExerciseList';
 import { Flourish, Group, NeonPath, Panel, PressScale } from '../components/ui';
 import { Feel } from '../lib/adaptive';
 import { parseDay } from '../lib/game';
 import { Quest, QuestKind } from '../lib/quests';
 import { sfx } from '../lib/sfx';
-import { DAY_CLEAR_BONUS, useStore, useTodayPlan } from '../lib/store';
+import { DAY_CLEAR_BONUS, useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
 
 const SECTION: { kind: QuestKind; title: string; accent: string }[] = [
@@ -22,6 +24,7 @@ const ACCENT = Object.fromEntries(SECTION.map((x) => [x.kind, x.accent])) as Rec
 export function QuestScreen() {
   const s = useStore();
   const plan = useTodayPlan();
+  const week = useWeekPlan();
   // Which quest just earned XP; the key re-triggers the pop animation on every completion.
   const [pop, setPop] = useState<{ id: string; key: number } | null>(null);
   if (!plan || !s.profile) return null;
@@ -51,9 +54,12 @@ export function QuestScreen() {
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <Text style={styles.date}>{parseDay(s.today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-      <Text style={styles.title} accessibilityRole="header">
-        Quests
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { flex: 1 }]} accessibilityRole="header">
+          Quests
+        </Text>
+        <PlanLink />
+      </View>
 
       <Panel title={cleared ? 'Quest Cleared' : 'Daily Quest'} accent={heroAccent} style={{ marginTop: space.lg }}>
         <View style={styles.heroTop}>
@@ -86,6 +92,17 @@ export function QuestScreen() {
         {s.missedYesterday && !cleared ? <Text style={styles.warning}>You missed yesterday, so a penalty quest was added.</Text> : null}
       </Panel>
 
+      {!plan.isTraining && week?.next ? (
+        <Panel title="Next Session" style={{ marginTop: space.xl }}>
+          <Text style={styles.nextWhen}>
+            {parseDay(week.next.key).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+          </Text>
+          <Text style={styles.dayName}>{week.next.plan.dayName}</Text>
+          <Text style={styles.daySub}>{week.next.plan.subtitle}</Text>
+          <ExerciseList items={week.next.plan.quests.filter((q) => q.kind === 'training')} />
+        </Panel>
+      ) : null}
+
       {SECTION.map(({ kind, title, accent }) => {
         const qs = plan.quests.filter((q) => q.kind === kind);
         if (!qs.length) return null;
@@ -114,6 +131,20 @@ export function QuestScreen() {
         <Text style={styles.footer}>Consistency beats intensity.</Text>
       </View>
     </ScrollView>
+  );
+}
+
+/** Opens the full week: every session's exercises, sets and reps. */
+export function PlanLink() {
+  return (
+    <PressScale
+      onPress={() => router.push('/plan')}
+      accessibilityRole="button"
+      accessibilityLabel="Open weekly plan"
+      style={styles.planLink}
+    >
+      <Text style={styles.planLinkText}>Weekly Plan</Text>
+    </PressScale>
   );
 }
 
@@ -224,6 +255,10 @@ function RateSession({ feel, onRate }: { feel?: Feel; onRate: (f: Feel) => void 
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  planLink: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.borderHi, backgroundColor: 'rgba(167,123,255,0.1)' },
+  planLinkText: { fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, color: colors.glow },
+  nextWhen: { fontFamily: fonts.displayRegular, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.gold, marginBottom: 4 },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 140 },
   date: { ...type.section, color: colors.muted },
   title: { ...type.display, color: colors.text, marginTop: 2 },
