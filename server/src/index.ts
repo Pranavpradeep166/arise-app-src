@@ -1,0 +1,145 @@
+// ARISE push server: a Cloudflare Worker that stores the phone's push subscription with its
+// reminder schedule, and every minute sends whatever is due in the phone's own time zone.
+// All subscriptions live in ONE KV key, so each cron tick is a single KV read (free tier safe).
+import { buildPushHTTPRequest } from '@pushforge/builder';
+
+export interface Env {
+  SUBS: KVNamespace;
+  VAPID_PRIVATE_JWK: string; // secret: `wrangler secret put VAPID_PRIVATE_JWK`
+  ALLOWED_ORIGIN: string; // the app's origin, e.g. https://pranavpradeep166.github.io
+}
+
+/** One repeating reminder. Days are JS weekdays (0 = Sunday), time is local "HH:MM". */
+export type Job = { days: number[]; time: string; title: string; body: string; tag: string; urgent?: boolean };
+type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
+type Entry = { sub: Sub; jobs: Job[]; tz: string; updated: number };
+
+const KEY = 'subs';
+const MAX_SUBS = 10; // a personal app: a phone or two, plus a few stale ones
+const MAX_JOBS = 30;
+const CONTACT = 'https://pranavpradeep166.github.io/arise-app/';
+
+const load = async (env: Env) => ((await env.SUBS.get(KEY, 'json')) as Entry[] | null) ?? [];
+const save = (env: Env, list: Entry[]) => env.SUBS.put(KEY, JSON.stringify(list));
+
+/** Weekday and "HH:MM" for an instant in a time zone. */
+export function localSlot(at: Date, tz: string) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(at)
+    .reduce<Record<string, string>>((o, p) => ((o[p.type] = p.value), o), {});
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
+  return { day, time: `${parts.hour}:${parts.minute}` };
+}
+
+export const dueJobs = (e: Entry, at: Date) => {
+  const { day, time } = localSlot(at, e.tz);
+  return e.jobs.filter((j) => j.time === time && j.days.includes(day));
+};
+
+async function send(env: Env, sub: Sub, job: Pick<Job, 'title' | 'body' | 'tag' | 'urgent'>) {
+  const { endpoint, headers, body } = await buildPushHTTPRequest({
+    privateJWK: env.VAPID_PRIVATE_JWK,
+    subscription: sub,
+    message: {
+      payload: { title: job.title, body: job.body, tag: job.tag, url: './' },
+      adminContact: CONTACT,
+      // A reminder that arrives an hour late is worse than none, so expire it after 15 minutes.
+      options: { ttl: 900, urgency: job.urgent ? 'high' : 'normal', topic: job.tag },
+    },
+  });
+  return fetch(endpoint, { method: 'POST', headers, body });
+}
+
+function validEntry(x: any): Entry | string {
+  const sub = x?.subscription;
+  if (typeof sub?.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint)) return 'Missing subscription';
+  if (typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string') return 'Missing subscription keys';
+  const tz = typeof x.tz === 'string' ? x.tz : 'Asia/Calcutta';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+  } catch {
+    return 'Unknown time zone';
+  }
+  const jobs = Array.isArray(x.jobs) ? x.jobs : [];
+  if (jobs.length > MAX_JOBS) return 'Too many reminders';
+  const clean: Job[] = [];
+  for (const j of jobs) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(j?.time) || !Array.isArray(j.days)) return 'Bad reminder';
+    clean.push({
+      days: j.days.filter((d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6),
+      time: j.time,
+      title: String(j.title ?? 'ARISE').slice(0, 80),
+      body: String(j.body ?? '').slice(0, 200),
+      tag: String(j.tag ?? 'arise').slice(0, 32),
+      urgent: !!j.urgent,
+    });
+  }
+  return { sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, jobs: clean, tz, updated: Date.now() };
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const origin = req.headers.get('Origin') ?? '';
+    const allowed = origin === env.ALLOWED_ORIGIN || /^http:\/\/localhost(:\d+)?$/.test(origin);
+    const cors = {
+      'Access-Control-Allow-Origin': allowed ? origin : env.ALLOWED_ORIGIN,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      Vary: 'Origin',
+    };
+    const reply = (status: number, data: unknown) =>
+      new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const path = new URL(req.url).pathname;
+    if (req.method === 'GET' && path === '/') return reply(200, { ok: true, service: 'arise-push' });
+    if (req.method !== 'POST') return reply(405, { error: 'POST only' });
+    if (!allowed) return reply(403, { error: 'Unknown origin' });
+
+    let input: any;
+    try {
+      input = await req.json();
+    } catch {
+      return reply(400, { error: 'Send JSON' });
+    }
+
+    if (path === '/unsubscribe') {
+      const list = await load(env);
+      await save(env, list.filter((e) => e.sub.endpoint !== input?.endpoint));
+      return reply(200, { ok: true });
+    }
+
+    const entry = validEntry(input);
+    if (typeof entry === 'string') return reply(400, { error: entry });
+
+    if (path === '/subscribe') {
+      const list = (await load(env)).filter((e) => e.sub.endpoint !== entry.sub.endpoint);
+      list.push(entry);
+      list.sort((a, b) => b.updated - a.updated);
+      await save(env, list.slice(0, MAX_SUBS));
+      return reply(200, { ok: true, reminders: entry.jobs.length });
+    }
+
+    if (path === '/test') {
+      const res = await send(env, entry.sub, { title: 'ARISE', body: 'Notifications are on. The System will reach you here.', tag: 'test' });
+      return reply(res.ok ? 200 : 502, { ok: res.ok, status: res.status });
+    }
+
+    return reply(404, { error: 'Not found' });
+  },
+
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    const at = new Date(event.scheduledTime); // the minute this tick was meant for, even if it runs late
+    const list = await load(env);
+    const gone = new Set<string>();
+    await Promise.all(
+      list.flatMap((e) =>
+        dueJobs(e, at).map(async (job) => {
+          const res = await send(env, e.sub, job).catch(() => null);
+          if (res && (res.status === 404 || res.status === 410)) gone.add(e.sub.endpoint); // subscription expired
+        }),
+      ),
+    );
+    if (gone.size) await save(env, list.filter((e) => !gone.has(e.sub.endpoint)));
+  },
+};

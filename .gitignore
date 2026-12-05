@@ -45,3 +45,8 @@ yarn-error.*
 
 # Browser 'save page' leftovers next to the logo
 assets/arise_logo_files/
+
+# Push server secrets (VAPID private key) and local wrangler state
+server/.vapid-keys.txt
+server/.dev.vars
+server/.wrangler/

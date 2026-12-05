@@ -6,6 +6,7 @@ import { trainingDays } from './quests';
 
 export type Time = { hour: number; minute: number };
 export type Reminders = {
+  wake: { on: boolean; time: Time };
   workout: { on: boolean; time: Time };
   meals: { on: boolean; times: Time[] };
   sleep: { on: boolean; time: Time };
@@ -13,6 +14,7 @@ export type Reminders = {
 };
 
 export const DEFAULT_REMINDERS: Reminders = {
+  wake: { on: false, time: { hour: 5, minute: 0 } },
   workout: { on: false, time: { hour: 18, minute: 0 } },
   meals: {
     on: false,
@@ -27,6 +29,7 @@ export const DEFAULT_REMINDERS: Reminders = {
   weighIn: { on: false, time: { hour: 7, minute: 30 } },
 };
 
+/** Local (on-device) notifications. On the web, reminders go through Web Push instead (see webpush.ts). */
 export const supported = Platform.OS !== 'web';
 
 export const formatTime = ({ hour, minute }: Time) =>
@@ -65,6 +68,10 @@ const daily = (t: Time): Notifications.NotificationTriggerInput => ({
   minute: t.minute,
 });
 
+const WAKE = { title: 'Wake up, Hunter', body: 'A new day of quests is ready. Get up and claim it.' };
+const WORKOUT = { title: 'Training today', body: 'Your next session is waiting. Clear it for XP.' };
+const SLEEP = { title: 'Wind down', body: 'Lights out soon. 8 hours of sleep earns VIT.' };
+const WEIGH = { title: 'Weigh in', body: 'Before food. The System uses your trend to set calories.' };
 const MEAL_LINES = ['Breakfast. Start the protein count.', 'Lunch. Hit a protein source.', 'Snack. Shake, eggs or curd.', 'Dinner. Close out your fuel quest.'];
 
 /** Replaces every scheduled ARISE reminder with the current settings. Returns how many were scheduled. */
@@ -73,10 +80,11 @@ export async function applyReminders(r: Reminders): Promise<number> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   const jobs: Notifications.NotificationRequestInput[] = [];
 
+  if (r.wake.on) jobs.push({ content: { ...WAKE, sound: true }, trigger: daily(r.wake.time) });
   if (r.workout.on) {
     for (const d of trainingDays()) {
       jobs.push({
-        content: { title: 'Training today', body: 'Your next session is waiting. Clear it for XP.', sound: true },
+        content: { ...WORKOUT, sound: true },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
           weekday: d.jsDay + 1, // expo: 1 = Sunday
@@ -92,15 +100,33 @@ export async function applyReminders(r: Reminders): Promise<number> {
     );
   }
   if (r.sleep.on) {
-    jobs.push({ content: { title: 'Wind down', body: 'Lights out soon. 8 hours of sleep earns VIT.', sound: true }, trigger: daily(r.sleep.time) });
+    jobs.push({ content: { ...SLEEP, sound: true }, trigger: daily(r.sleep.time) });
   }
   if (r.weighIn.on) {
     jobs.push({
-      content: { title: 'Weigh in', body: 'Before food. The System uses your trend to set calories.', sound: true },
+      content: { ...WEIGH, sound: true },
       trigger: daily(r.weighIn.time),
     });
   }
 
   await Promise.all(jobs.map((j) => Notifications.scheduleNotificationAsync(j)));
   return jobs.length;
+}
+
+/** The same reminders as a plain schedule for the push server. Days are JS weekdays (0 = Sunday). */
+export type PushJob = { days: number[]; time: string; title: string; body: string; tag: string; urgent?: boolean };
+const hhmm = (t: Time) => `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+
+export function pushJobs(r: Reminders): PushJob[] {
+  const jobs: PushJob[] = [];
+  if (r.wake.on) jobs.push({ days: EVERY_DAY, time: hhmm(r.wake.time), ...WAKE, tag: 'wake', urgent: true });
+  if (r.workout.on) jobs.push({ days: trainingDays().map((d) => d.jsDay), time: hhmm(r.workout.time), ...WORKOUT, tag: 'workout' });
+  if (r.meals.on)
+    r.meals.times.forEach((t, i) =>
+      jobs.push({ days: EVERY_DAY, time: hhmm(t), title: 'Fuel quest', body: MEAL_LINES[i] ?? 'Time to eat.', tag: `meal${i}` }),
+    );
+  if (r.sleep.on) jobs.push({ days: EVERY_DAY, time: hhmm(r.sleep.time), ...SLEEP, tag: 'sleep' });
+  if (r.weighIn.on) jobs.push({ days: EVERY_DAY, time: hhmm(r.weighIn.time), ...WEIGH, tag: 'weigh' });
+  return jobs;
 }

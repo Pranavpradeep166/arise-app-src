@@ -1,0 +1,21 @@
+{
+  "name": "arise-push",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@pushforge/builder": "^2.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.0"
+  },
+  "private": true
+}

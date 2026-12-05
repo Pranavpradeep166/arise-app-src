@@ -57,6 +57,22 @@ src/
     theme.ts      colours, spacing, glow
 ```
 
+## Reminders on the home-screen web app
+
+The web app can't schedule notifications by itself, so `server/` holds a small Cloudflare Worker
+(free plan) that stores the phone's push subscription and reminder times, and sends each one at the
+right minute in the phone's time zone, including a daily 5:00 AM wake-up call.
+
+- On iPhone, push needs iOS 16.4+ and ARISE opened from its Home Screen icon. Then open
+  Status › Reminders › Turn on notifications.
+- The VAPID private key is a Worker secret only. It is never committed.
+- Push follows silent mode and Focus, so it is not an alarm. Pair the wake-up call with a Clock alarm.
+
+Deploy (once): `cd server && npm install && npx wrangler login`, then
+`npx wrangler kv namespace create SUBS` (put the id in `wrangler.toml`),
+`npx wrangler secret put VAPID_PRIVATE_JWK` and `npm run deploy`. Put the Worker URL in
+`EXPO_PUBLIC_PUSH_URL` in `.github/workflows/deploy-web.yml`.
+
 ## Roadmap
 
 - **v2 — AI System**: Supabase Edge Function holds the Claude API key and generates personalised quests,

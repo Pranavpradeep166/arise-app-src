@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Group } from '../components/ui';
 import { Reminders, Time, applyReminders, ensurePermission, formatTime, shiftTime, supported } from '../lib/reminders';
 import { useStore } from '../lib/store';
+import { PushState, disablePush, enablePush, pushState, syncPush, testPush } from '../lib/webpush';
 import { colors, fonts, space, type } from '../lib/theme';
 
 type Key = keyof Reminders;
@@ -17,6 +18,14 @@ export default function RemindersRoute() {
   const [denied, setDenied] = useState(false);
   const [status, setStatus] = useState('');
   const first = useRef(true);
+  const web = Platform.OS === 'web';
+  const [push, setPush] = useState<PushState | null>(web ? null : 'unsupported');
+  const [busy, setBusy] = useState(false);
+  const canSet = supported || push === 'on';
+
+  useEffect(() => {
+    if (web) pushState().then(setPush).catch(() => setPush('unsupported'));
+  }, [web]);
 
   // Re-schedule shortly after any change, so tapping +/- quickly doesn't thrash the scheduler.
   useEffect(() => {
@@ -25,15 +34,18 @@ export default function RemindersRoute() {
       return;
     }
     const id = setTimeout(() => {
-      applyReminders(r)
-        .then((n) => setStatus(n ? `${n} reminder${n === 1 ? '' : 's'} scheduled` : 'All reminders off'))
-        .catch(() => setStatus('Couldn’t schedule reminders. Try again.'));
-    }, 400);
+      (web ? syncPush(r) : applyReminders(r))
+        .then((n) => {
+          if (n == null) return;
+          setStatus(n ? `${n} reminder${n === 1 ? '' : 's'} scheduled` : 'All reminders off');
+        })
+        .catch(() => setStatus(web ? 'Couldn’t reach the reminder server. Check your connection.' : 'Couldn’t schedule reminders. Try again.'));
+    }, web ? 800 : 400);
     return () => clearTimeout(id);
   }, [r]);
 
   const toggle = async (key: Key, on: boolean) => {
-    if (on) {
+    if (on && !web) {
       const p = await ensurePermission();
       if (p !== 'granted') {
         setDenied(true);
@@ -42,6 +54,19 @@ export default function RemindersRoute() {
       setDenied(false);
     }
     s.setReminders({ ...r, [key]: { ...r[key], on } });
+  };
+
+  const runPush = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true);
+    setStatus('');
+    try {
+      await fn();
+      setStatus(ok);
+    } catch {
+      setStatus('Couldn’t reach the reminder server. Check your connection and try again.');
+    }
+    setBusy(false);
+    setPush(await pushState().catch(() => push));
   };
 
   const setTime = (key: Exclude<Key, 'meals'>, time: Time) => s.setReminders({ ...r, [key]: { ...r[key], time } });
@@ -60,8 +85,14 @@ export default function RemindersRoute() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}>
-        {!supported ? (
-          <Text style={styles.warn}>Reminders work on your iPhone. Open ARISE in Expo Go to set them.</Text>
+        {web && push ? (
+          <PushPanel
+            state={push}
+            busy={busy}
+            onEnable={() => runPush(() => enablePush(r).then((st) => st !== 'on' && Promise.reject()), 'Notifications are on.')}
+            onTest={() => runPush(testPush, 'Test sent. It should arrive in a few seconds.')}
+            onDisable={() => runPush(disablePush, 'Notifications are off.')}
+          />
         ) : null}
         {denied ? (
           <View style={styles.deniedBox}>
@@ -73,28 +104,38 @@ export default function RemindersRoute() {
         ) : null}
 
         <Section
+          title="Wake-up call"
+          sub="Every day, Sunday included"
+          on={r.wake.on}
+          enabled={canSet}
+          onToggle={(v) => toggle('wake', v)}
+        >
+          <TimeRow label="Time" time={r.wake.time} onChange={(t) => setTime('wake', t)} />
+        </Section>
+
+        <Section
           title="Workout"
           sub="On training days: Monday to Saturday"
-          on={r.workout.on}
+          on={r.workout.on} enabled={canSet}
           onToggle={(v) => toggle('workout', v)}
         >
           <TimeRow label="Time" time={r.workout.time} onChange={(t) => setTime('workout', t)} />
         </Section>
 
-        <Section title="Meals" sub="Four reminders to hit your protein and calories" on={r.meals.on} onToggle={(v) => toggle('meals', v)}>
+        <Section title="Meals" sub="Four reminders to hit your protein and calories" on={r.meals.on} enabled={canSet} onToggle={(v) => toggle('meals', v)}>
           {r.meals.times.map((t, i) => (
             <TimeRow key={i} label={MEAL_NAMES[i]} time={t} onChange={(nt) => setMeal(i, nt)} />
           ))}
         </Section>
 
-        <Section title="Sleep" sub="A wind-down nudge before bed" on={r.sleep.on} onToggle={(v) => toggle('sleep', v)}>
+        <Section title="Sleep" sub="A wind-down nudge before bed" on={r.sleep.on} enabled={canSet} onToggle={(v) => toggle('sleep', v)}>
           <TimeRow label="Bedtime" time={r.sleep.time} onChange={(t) => setTime('sleep', t)} />
         </Section>
 
         <Section
           title="Weigh-in"
           sub="Daily weigh-ins let the System tune your calories"
-          on={r.weighIn.on}
+          on={r.weighIn.on} enabled={canSet}
           onToggle={(v) => toggle('weighIn', v)}
         >
           <TimeRow label="Time" time={r.weighIn.time} onChange={(t) => setTime('weighIn', t)} />
@@ -102,7 +143,8 @@ export default function RemindersRoute() {
 
         {status ? <Text style={styles.status}>{status}</Text> : null}
         <Text style={styles.foot}>
-          Reminders follow your iPhone’s sound and Focus settings, so they stay quiet in silent mode.
+          Reminders follow your iPhone’s sound and Focus settings, so they stay quiet in silent mode. For a wake-up that
+          always rings, also set an alarm in the Clock app.
         </Text>
       </ScrollView>
     </View>
@@ -113,12 +155,14 @@ function Section({
   title,
   sub,
   on,
+  enabled,
   onToggle,
   children,
 }: {
   title: string;
   sub: string;
   on: boolean;
+  enabled: boolean;
   onToggle: (v: boolean) => void;
   children: React.ReactNode;
 }) {
@@ -133,7 +177,7 @@ function Section({
           <Switch
             value={on}
             onValueChange={onToggle}
-            disabled={!supported}
+            disabled={!enabled}
             trackColor={{ true: colors.primary, false: colors.surfaceHi }}
             thumbColor={on ? colors.text : colors.muted}
             accessibilityLabel={`${title} reminders`}
@@ -141,6 +185,50 @@ function Section({
         </View>
         {on ? children : null}
       </Group>
+    </View>
+  );
+}
+
+const PUSH_TEXT: Record<PushState, string> = {
+  'needs-home-screen': 'To get reminders on your iPhone, open ARISE from its Home Screen icon. In Safari, tap Share, then Add to Home Screen.',
+  unsupported: 'This browser can’t receive reminders. On iPhone, add ARISE to your Home Screen (iOS 16.4 or later).',
+  'no-server': 'Reminders aren’t set up for this copy of ARISE yet.',
+  denied: 'Notifications are blocked for ARISE. Turn them on in Settings › Notifications › ARISE, then come back.',
+  off: 'Turn on notifications so the System can reach you, even when ARISE is closed.',
+  on: 'Notifications are on. Your reminders below are sent to this phone.',
+};
+
+function PushPanel({
+  state,
+  busy,
+  onEnable,
+  onTest,
+  onDisable,
+}: {
+  state: PushState;
+  busy: boolean;
+  onEnable: () => void;
+  onTest: () => void;
+  onDisable: () => void;
+}) {
+  return (
+    <View style={styles.pushBox}>
+      <Text style={[styles.pushText, state === 'on' && { color: colors.text }]}>{PUSH_TEXT[state]}</Text>
+      {state === 'off' ? (
+        <Pressable onPress={onEnable} disabled={busy} style={styles.pushBtn} accessibilityRole="button">
+          <Text style={styles.pushBtnText}>{busy ? 'Turning on…' : 'Turn on notifications'}</Text>
+        </Pressable>
+      ) : null}
+      {state === 'on' ? (
+        <View style={{ flexDirection: 'row', gap: space.xl }}>
+          <Pressable onPress={onTest} disabled={busy} style={styles.settingsBtn} accessibilityRole="button">
+            <Text style={styles.settingsText}>Send a test</Text>
+          </Pressable>
+          <Pressable onPress={onDisable} disabled={busy} style={styles.settingsBtn} accessibilityRole="button">
+            <Text style={[styles.settingsText, { color: colors.muted }]}>Turn off</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -189,6 +277,10 @@ const styles = StyleSheet.create({
   deniedBox: { marginTop: space.sm },
   settingsBtn: { alignSelf: 'flex-start', marginTop: space.sm, minHeight: 44, justifyContent: 'center' },
   settingsText: { fontSize: 15, fontWeight: '600', color: colors.primary },
+  pushBox: { marginTop: space.lg, padding: space.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(18,13,31,0.85)' },
+  pushText: { ...type.sub, fontSize: 15, lineHeight: 21, color: colors.textDim },
+  pushBtn: { marginTop: space.md, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  pushBtnText: { fontSize: 16, fontWeight: '700', color: colors.bg },
   status: { ...type.sub, color: colors.success, marginTop: space.xl, textAlign: 'center' },
   foot: { ...type.sub, color: colors.muted, marginTop: space.md, textAlign: 'center' },
 });
