@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
 import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
-import { DayPlan, Quest, isTrainingDay, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
+import { DayPlan, Quest, isTrainingDay, required, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
 import { mindQuests } from './skills';
 import { weekStart } from './checkin';
 import { sfx } from './sfx';
@@ -146,7 +146,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const statXp = { ...d.statXp, [q.stat]: Math.max(0, d.statXp[q.stat] + sign * q.xp) };
 
         const wasCleared = d.cleared.includes(today);
-        const nowCleared = allQuests.every((x) => doneToday.has(x.id));
+        const nowCleared = required(allQuests).every((x) => doneToday.has(x.id));
         let cleared = d.cleared;
         if (nowCleared && !wasCleared) {
           xp += DAY_CLEAR_BONUS;

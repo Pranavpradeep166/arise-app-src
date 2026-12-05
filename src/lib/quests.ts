@@ -179,6 +179,9 @@ export const trainingDays = () => [1, 2, 3, 4, 5, 6].map((jsDay) => ({ jsDay }))
 
 export const trainingCount = (equipment: Equipment, slot: TrainingSlot) => PROGRAM[equipment][slot].length;
 
+/** Quests that count toward clearing the day. Mind quests are a bonus: they earn INT but never break a streak. */
+export const required = (qs: Quest[]) => qs.filter((q) => q.kind !== 'mind');
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 export function planForDay(

@@ -6,6 +6,7 @@ import { Bar, Flourish, NeonPath, Panel, PressScale } from '../components/ui';
 import { Achievement, achievements } from '../lib/achievements';
 import { weekStart } from '../lib/checkin';
 import { STATS, STAT_LABEL, addDays, parseDay, rankFor, statValue } from '../lib/game';
+import { required } from '../lib/quests';
 import { useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, glow, space, type } from '../lib/theme';
 
@@ -59,8 +60,9 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
 
   const rank = rankFor(s.level.level);
   const done = new Set(s.done[s.today] ?? []);
-  const completed = plan.quests.filter((q) => done.has(q.id)).length;
-  const next = plan.quests.filter((q) => !done.has(q.id)).slice(0, 3);
+  const must = required(plan.quests); // Mind quests are a bonus and don't count toward the day
+  const completed = must.filter((q) => done.has(q.id)).length;
+  const next = must.filter((q) => !done.has(q.id)).slice(0, 3);
   const maxStat = Math.max(...STATS.map((k) => statValue(s.statXp[k])), 20);
   const list = achievements({ xp: s.xp, cleared: s.cleared, done: s.done, weights: s.weights, feel: s.adaptive.feel });
   const unlocked = list.filter((a) => a.unlocked).length;
@@ -147,13 +149,13 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
             <Text style={styles.dayName}>{plan.dayName}</Text>
             <Text style={styles.daySub}>{plan.subtitle}</Text>
           </View>
-          <Text style={styles.count} accessibilityLabel={`${completed} of ${plan.quests.length} done`}>
+          <Text style={styles.count} accessibilityLabel={`${completed} of ${must.length} done`}>
             {completed}
-            <Text style={styles.countOf}>/{plan.quests.length}</Text>
+            <Text style={styles.countOf}>/{must.length}</Text>
           </Text>
         </View>
         <View style={{ marginTop: space.md }}>
-          <Bar value={completed / plan.quests.length} color={completed === plan.quests.length ? colors.gold : colors.primary} />
+          <Bar value={completed / must.length} color={completed === must.length ? colors.gold : colors.primary} />
         </View>
         {next.length ? (
           <View style={{ marginTop: space.md }}>

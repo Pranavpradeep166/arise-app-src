@@ -33,7 +33,7 @@ export default function SkillsRoute() {
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={styles.intro}>
           Ranked by what top companies hire full-stack Node and React developers for. Each day: one DSA set and one 45-minute
-          focus block. On Sunday the focus block becomes a 90-minute milestone build. Miss a day and the topic waits for you.
+          focus block. On Sunday the focus block becomes a 90-minute milestone build. These are bonus quests: they earn INT, and skipping them never breaks your streak or adds a penalty. The topic just waits for you.
         </Text>
 
         <Panel title="Now Studying" accent={colors.arcane} style={{ marginTop: space.xl }}>

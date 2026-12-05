@@ -8,7 +8,7 @@ import { ExerciseList } from '../components/ExerciseList';
 import { Flourish, Group, NeonPath, Panel, PressScale } from '../components/ui';
 import { Feel } from '../lib/adaptive';
 import { parseDay } from '../lib/game';
-import { Quest, QuestKind } from '../lib/quests';
+import { Quest, QuestKind, required } from '../lib/quests';
 import { sfx } from '../lib/sfx';
 import { DAY_CLEAR_BONUS, useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
@@ -16,7 +16,7 @@ import { colors, fonts, space, type } from '../lib/theme';
 const SECTION: { kind: QuestKind; title: string; accent: string }[] = [
   { kind: 'penalty', title: 'Penalty', accent: colors.danger },
   { kind: 'training', title: 'Training', accent: colors.primary },
-  { kind: 'mind', title: 'Mind', accent: colors.arcane },
+  { kind: 'mind', title: 'Mind · Bonus', accent: colors.arcane },
   { kind: 'recovery', title: 'Recovery', accent: colors.success },
   { kind: 'nutrition', title: 'Fuel', accent: colors.azure },
 ];
@@ -31,15 +31,16 @@ export function QuestScreen() {
   if (!plan || !s.profile) return null;
 
   const done = new Set(s.done[s.today] ?? []);
-  const ordered = SECTION.flatMap(({ kind }) => plan.quests.filter((q) => q.kind === kind));
-  const completed = plan.quests.filter((q) => done.has(q.id)).length;
+  const must = required(plan.quests);
+  const ordered = SECTION.flatMap(({ kind }) => must.filter((q) => q.kind === kind));
+  const completed = must.filter((q) => done.has(q.id)).length;
   const cleared = s.cleared.includes(s.today);
   const heroAccent = cleared ? colors.gold : colors.primary;
 
   const toggle = (q: Quest) => {
     const completing = !done.has(q.id);
     if (completing) {
-      const clears = plan.quests.every((x) => x.id === q.id || done.has(x.id));
+      const clears = q.kind !== 'mind' && must.every((x) => x.id === q.id || done.has(x.id));
       sfx.play('complete');
       if (Platform.OS !== 'web') {
         if (clears) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -68,9 +69,9 @@ export function QuestScreen() {
             <Text style={styles.dayName}>{plan.dayName}</Text>
             <Text style={styles.daySub}>{plan.subtitle}</Text>
           </View>
-          <Text style={styles.counter} accessibilityLabel={`${completed} of ${plan.quests.length} quests complete`}>
+          <Text style={styles.counter} accessibilityLabel={`${completed} of ${must.length} quests complete`}>
             {completed}
-            <Text style={styles.counterOf}>/{plan.quests.length}</Text>
+            <Text style={styles.counterOf}>/{must.length}</Text>
           </Text>
         </View>
 
@@ -88,7 +89,7 @@ export function QuestScreen() {
         ) : null}
 
         <Text style={[styles.bonus, cleared && { color: colors.gold }]}>
-          {cleared ? `+${DAY_CLEAR_BONUS} XP bonus earned` : `Clear every quest for +${DAY_CLEAR_BONUS} XP`}
+          {cleared ? `+${DAY_CLEAR_BONUS} XP bonus earned` : `Clear every quest for +${DAY_CLEAR_BONUS} XP · Mind is a bonus`}
         </Text>
         {s.missedYesterday && !cleared ? <Text style={styles.warning}>You missed yesterday, so a penalty quest was added.</Text> : null}
       </Panel>
