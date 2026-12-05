@@ -4,6 +4,8 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, Tex
 import { Verdict, judge } from '../lib/checkin';
 import { nutritionTargets, parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
+import { askSystem } from '../lib/system';
+import { verdictFacts } from '../lib/systemFacts';
 import { colors, fonts, space, type } from '../lib/theme';
 import { Button, Panel } from './ui';
 
@@ -20,17 +22,33 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
   const s = useStore();
   const [input, setInput] = useState('');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [judging, setJudging] = useState(false);
+  const [by, setBy] = useState('');
   const last = s.weights[s.weights.length - 1];
 
-  const submit = () => {
+  const submit = async () => {
     const kg = Math.round(parseFloat(input.replace(',', '.')) * 10) / 10;
-    if (!kg || kg < 30 || kg > 250) return;
+    if (!kg || kg < 30 || kg > 250 || judging || !s.profile) return;
     const weights = [...s.weights.filter((w) => w.date !== s.today), { date: s.today, kg }].sort((a, b) => a.date.localeCompare(b.date));
     // Judge with the same data logWeight uses, so the stated calorie change matches what gets applied.
-    const pace = s.profile ? nutritionTargets({ ...s.profile, weightKg: kg }).pacePct : undefined;
-    const v = judge(weights, s.adaptive, s.today, Math.floor(parseDay(s.today).getTime() / 604_800_000), pace);
+    const profile = { ...s.profile, weightKg: kg };
+    const local = judge(weights, s.adaptive, s.today, Math.floor(parseDay(s.today).getTime() / 604_800_000), nutritionTargets(profile).pacePct);
     onSubmitted();
     s.logWeight(kg);
+
+    // Claude rewords the judgement (never the numbers). If it's slow, off or fails, the System's own line stands.
+    setJudging(true);
+    const facts = verdictFacts(
+      { profile, today: s.today, level: s.level.level, streak: s.streak, missedYesterday: s.missedYesterday, cleared: s.cleared, feel: s.adaptive.feel, weights, kcalAdjust: s.adaptive.kcalAdjust },
+      local,
+    );
+    const ai = local.tone === 'first' ? null : await Promise.race([askSystem(s.ai, 'verdict', facts), new Promise<null>((r) => setTimeout(() => r(null), 9000))]);
+    const v: Verdict = ai
+      ? { ...local, headline: ai.headline, lines: local.lines.flatMap((l) => (l === local.body ? ai.lines : [l])), body: ai.lines.join(' ') }
+      : local;
+    setBy(ai ? ai.by : '');
+    setJudging(false);
+
     s.saveVerdict({ date: s.today, tone: v.tone, headline: v.headline, lines: v.lines });
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(
@@ -79,7 +97,7 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
                 <Text style={styles.unit}>kg</Text>
               </View>
               <View style={{ marginTop: space.xl }}>
-                <Button title="Submit" onPress={submit} />
+                <Button title={judging ? 'The System is judging…' : 'Submit'} onPress={submit} disabled={judging} />
               </View>
               <Pressable onPress={later} style={styles.secondary} accessibilityRole="button">
                 <Text style={styles.secondaryText}>Ask me later</Text>
@@ -93,6 +111,7 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
                   {l}
                 </Text>
               ))}
+              {by ? <Text style={styles.by}>Written by {by}</Text> : null}
               <View style={{ marginTop: space.xl }}>
                 <Button title="Understood" onPress={onClose} tone={accent} />
               </View>
@@ -113,6 +132,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginTop: space.xl },
   input: { flex: 1, minWidth: 0, fontSize: 40, fontFamily: fonts.display, color: colors.text, borderBottomWidth: 1, borderBottomColor: colors.borderHi, paddingVertical: 4, ...type.num },
   unit: { fontSize: 20, fontWeight: '700', color: colors.muted },
+  by: { ...type.sub, fontSize: 12, color: colors.muted, marginTop: space.md },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
   secondaryText: { fontSize: 15, fontWeight: '600', color: colors.textDim },
 });

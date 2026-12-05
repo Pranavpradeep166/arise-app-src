@@ -10,6 +10,7 @@ export type Verdict = {
   tone: VerdictTone;
   headline: string;
   lines: string[];
+  body: string; // the judgement line inside `lines`; Claude may reword it, the factual lines stay
   kcal: { kcalAdjust: number; kcalAdjustedOn: string } | null;
 };
 
@@ -137,7 +138,8 @@ export function judge(
   }
 
   const bank = (cutting ? CUT_BANK : BANK)[tone];
-  lines.push(pick(bank.body, seed));
+  const body = pick(bank.body, seed);
+  lines.push(body);
 
   // A skipped weigh-in last week gets called out.
   const lastWeek = weekStart(addDays(today, -7));
@@ -149,5 +151,5 @@ export function judge(
     lines.push(`Calories ${step > 0 ? 'raised' : 'lowered'} by ${Math.abs(step)} kcal a day, starting now.`);
   }
 
-  return { tone, headline: pick(bank.headline, seed), lines, kcal };
+  return { tone, headline: pick(bank.headline, seed), lines, body, kcal };
 }

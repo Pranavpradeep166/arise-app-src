@@ -10,6 +10,7 @@ import { weekStart } from './checkin';
 import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
 import { syncPush } from './webpush';
+import { AiSettings, Briefing, DEFAULT_AI, newDeviceId } from './system';
 
 const STORAGE_KEY = 'arise:v1';
 /** Copy of the save as it was when the app last opened cleanly: a fallback if the main save is ever damaged. */
@@ -32,6 +33,8 @@ type Data = {
   // Day the Push/Pull/Legs queue started. Saves from the old Upper/Lower split get today on first load,
   // so old sessions don't shift the new queue or its per-workout tips.
   programSince: string | null;
+  ai: AiSettings; // Claude writes the System's messages
+  briefing: Briefing | null; // today's briefing, written once a day
 };
 
 export type SavedVerdict = { date: string; tone: string; headline: string; lines: string[] };
@@ -49,6 +52,8 @@ const EMPTY: Data = {
   checkinSnoozedOn: null,
   lastVerdict: null,
   programSince: null,
+  ai: DEFAULT_AI,
+  briefing: null,
 };
 
 type Store = Data & {
@@ -66,6 +71,8 @@ type Store = Data & {
   snoozeCheckin: () => void;
   toggleMute: () => void;
   saveVerdict: (v: SavedVerdict) => void;
+  setAi: (ai: AiSettings) => void;
+  saveBriefing: (b: Briefing) => void;
   reset: () => void;
   missedYesterday: boolean;
   /** The whole save as a JSON backup string. */
@@ -105,6 +112,7 @@ export function hydrate(raw: unknown, today: string): { data: Data; migrated: bo
       statXp: { ...EMPTY.statXp, ...saved.statXp },
       reminders: { ...DEFAULT_REMINDERS, ...saved.reminders },
       programSince: migrated ? today : (saved.programSince ?? null),
+      ai: { ...DEFAULT_AI, ...saved.ai, device: saved.ai?.device || newDeviceId() },
     },
   };
 }
@@ -206,6 +214,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         programSince: newSplit ? dayKey() : (d.programSince ?? dayKey()),
         adaptive: newGoal ? { ...d.adaptive, kcalAdjust: 0, kcalAdjustedOn: null } : newSplit ? { ...d.adaptive, deloadUntil: null } : d.adaptive,
         weights: d.weights.length ? d.weights : [{ date: dayKey(), kg: p.weightKg }],
+        ai: d.ai.device ? d.ai : { ...d.ai, device: newDeviceId() },
+        briefing: newSplit || newGoal ? null : d.briefing, // today's briefing was written for the old plan
       };
     });
   }, []);
@@ -273,6 +283,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const snoozeCheckin = useCallback(() => setData((d) => ({ ...d, checkinSnoozedOn: today })), [today]);
   const saveVerdict = useCallback((lastVerdict: SavedVerdict) => setData((d) => ({ ...d, lastVerdict })), []);
+  const setAi = useCallback((ai: AiSettings) => setData((d) => ({ ...d, ai })), []);
+  const saveBriefing = useCallback((briefing: Briefing) => setData((d) => ({ ...d, briefing })), []);
 
   const setReminders = useCallback((reminders: Reminders) => setData((d) => ({ ...d, reminders })), []);
 
@@ -314,13 +326,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       snoozeCheckin,
       toggleMute,
       saveVerdict,
+      setAi,
+      saveBriefing,
       reset,
       missedYesterday,
       exportData,
       importData,
       recoveredFromBackup,
     };
-  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, reset, exportData, importData, recoveredFromBackup]);
+  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

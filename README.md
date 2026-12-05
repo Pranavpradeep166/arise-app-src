@@ -81,6 +81,14 @@ Deploy (once): `cd server && npm install && npx wrangler login`, then
 `npx wrangler secret put VAPID_PRIVATE_JWK` and `npm run deploy`. Put the Worker URL in
 `EXPO_PUBLIC_PUSH_URL` in `.github/workflows/deploy-web.yml`.
 
+## The System's voice (Claude)
+
+The same Worker has a `/ai` endpoint that asks Claude (Haiku by default, Sonnet optional in
+Status › System Voice) to write the daily briefing and reword the weekly verdict from game facts only.
+Numbers and calorie changes always come from the app. Limits: 6 calls per phone and 60 in total a day
+(15 on Sonnet). Offline, on errors or with the switch off, the app uses its own lines. The key is a
+Worker secret: `npx wrangler secret put ANTHROPIC_API_KEY`.
+
 ## Roadmap
 
 - **v2 — AI System**: Supabase Edge Function holds the Claude API key and generates personalised quests,

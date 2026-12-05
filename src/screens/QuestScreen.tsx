@@ -1,3 +1,4 @@
+import { SystemBriefing } from '../components/SystemBriefing';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -93,6 +94,8 @@ export function QuestScreen() {
         </Text>
         {s.missedYesterday && !cleared ? <Text style={styles.warning}>You missed yesterday, so a penalty quest was added.</Text> : null}
       </Panel>
+
+      <SystemBriefing />
 
       {!plan.isTraining && week?.next ? (
         <Panel title="Next Session" style={{ marginTop: space.xl }}>

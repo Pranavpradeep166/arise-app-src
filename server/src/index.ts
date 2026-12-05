@@ -2,11 +2,14 @@
 // reminder schedule, and every minute sends whatever is due in the phone's own time zone.
 // All subscriptions live in ONE KV key, so each cron tick is a single KV read (free tier safe).
 import { buildPushHTTPRequest } from '@pushforge/builder';
+import Anthropic from '@anthropic-ai/sdk';
+import { MODELS, ModelChoice, takeQuota, writeSystemMessage } from './ai';
 
 export interface Env {
   SUBS: KVNamespace;
   VAPID_PRIVATE_JWK: string; // secret: `wrangler secret put VAPID_PRIVATE_JWK`
   ALLOWED_ORIGIN: string; // the app's origin, e.g. https://pranavpradeep166.github.io
+  ANTHROPIC_API_KEY?: string; // secret: `wrangler secret put ANTHROPIC_API_KEY`
 }
 
 /** One repeating reminder. Days are JS weekdays (0 = Sunday), time is local "HH:MM". */
@@ -77,10 +80,34 @@ function validEntry(x: any): Entry | string {
   return { sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, jobs: clean, tz, updated: Date.now() };
 }
 
+async function handleAi(env: Env, input: any): Promise<[number, unknown]> {
+  if (!env.ANTHROPIC_API_KEY) return [503, { error: 'Claude is not set up on the server' }];
+  const kind = input?.kind;
+  const model: ModelChoice = input?.model === 'sonnet' ? 'sonnet' : 'haiku';
+  const device = typeof input?.device === 'string' ? input.device.slice(0, 64) : '';
+  if (kind !== 'briefing' && kind !== 'verdict') return [400, { error: 'Unknown kind' }];
+  if (!/^[a-z0-9-]{8,64}$/i.test(device)) return [400, { error: 'Missing device id' }];
+  const today = new Date().toISOString().slice(0, 10);
+  const limited = await takeQuota(env.SUBS, device, model, today);
+  if (limited) return [429, { error: limited }];
+  try {
+    const out = await writeSystemMessage(env.ANTHROPIC_API_KEY, model, kind, input.facts ?? {});
+    return out ? [200, { ok: true, ...out.reply, model: MODELS[model] }] : [502, { error: 'No usable reply' }];
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) return [429, { error: 'Claude is busy, try later' }];
+    if (err instanceof Anthropic.APIConnectionError) return [502, { error: 'Could not reach Claude' }];
+    if (err instanceof Anthropic.AuthenticationError) return [503, { error: 'The server’s Claude key is not valid' }];
+    if (err instanceof Anthropic.APIError) return [502, { error: `Claude error ${err.status ?? ''}`.trim() }];
+    return [500, { error: 'Server error' }];
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const origin = req.headers.get('Origin') ?? '';
-    const allowed = origin === env.ALLOWED_ORIGIN || /^http:\/\/localhost(:\d+)?$/.test(origin);
+    const path = new URL(req.url).pathname;
+    // The phone app (Expo Go) sends no Origin; browsers always do. Spend is capped by daily limits either way.
+    const allowed = origin === env.ALLOWED_ORIGIN || /^http:\/\/localhost(:\d+)?$/.test(origin) || (!origin && path === '/ai');
     const cors = {
       'Access-Control-Allow-Origin': allowed ? origin : env.ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -91,7 +118,6 @@ export default {
       new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const path = new URL(req.url).pathname;
     if (req.method === 'GET' && path === '/') return reply(200, { ok: true, service: 'arise-push' });
     if (req.method !== 'POST') return reply(405, { error: 'POST only' });
     if (!allowed) return reply(403, { error: 'Unknown origin' });
@@ -102,6 +128,8 @@ export default {
     } catch {
       return reply(400, { error: 'Send JSON' });
     }
+
+    if (path === '/ai') return reply(...(await handleAi(env, input)));
 
     if (path === '/unsubscribe') {
       const list = await load(env);

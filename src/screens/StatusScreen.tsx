@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Emblem } from '../components/art';
-import { Bar, Group, Panel, PressScale } from '../components/ui';
+import { Bar, Chip, Group, Panel, PressScale } from '../components/ui';
 import { FOCUS_INFO, GOAL_INFO, STATS, STAT_LABEL, Stat, bmi, classFor, nextRank, rankFor, statValue } from '../lib/game';
 import { Reminders } from '../lib/reminders';
 import { useStore } from '../lib/store';
+import { AI_MODEL_LABEL, AiModel } from '../lib/system';
 import { colors, fonts, space, type } from '../lib/theme';
 
 const STAT_COLOR: Record<Stat, string> = {
@@ -104,6 +105,38 @@ export function StatusScreen() {
         <Row k="BMI" v={bmi(s.profile).toFixed(1)} />
       </Group>
 
+      <Text style={styles.section} accessibilityRole="header">
+        System Voice
+      </Text>
+      <Group inset={16}>
+        <View style={styles.row}>
+          <View style={{ flex: 1, paddingVertical: 10 }}>
+            <Text style={styles.rowV}>Claude writes the System</Text>
+            <Text style={styles.voiceSub}>Daily briefing and weekly verdict, from your game data. No name is sent.</Text>
+          </View>
+          <Switch
+            value={s.ai.on}
+            onValueChange={(on) => s.setAi({ ...s.ai, on })}
+            trackColor={{ true: colors.arcane, false: colors.surfaceHi }}
+            thumbColor={s.ai.on ? colors.text : colors.muted}
+            accessibilityLabel="Claude writes the System's messages"
+          />
+        </View>
+        {s.ai.on ? (
+          <View style={[styles.row, { gap: space.sm, justifyContent: 'flex-start', paddingVertical: 10 }]}>
+            {(['haiku', 'sonnet'] as AiModel[]).map((m) => (
+              <Chip key={m} label={AI_MODEL_LABEL[m]} active={s.ai.model === m} onPress={() => s.setAi({ ...s.ai, model: m })} />
+            ))}
+          </View>
+        ) : null}
+        {s.ai.on ? (
+          <Text style={[styles.voiceSub, { paddingHorizontal: space.lg, paddingBottom: space.md }]}>
+            {s.ai.model === 'haiku' ? 'Haiku: fast, about $0.01–0.03 a month.' : 'Sonnet: richer writing, about $0.30–0.60 a month.'} Without a
+            connection, the System uses its own lines.
+          </Text>
+        ) : null}
+      </Group>
+
       <Group inset={16} style={{ marginTop: space.xl }}>
         <PressScale onPress={() => router.push('/skills')} accessibilityRole="button" style={styles.row}>
           <Text style={[styles.rowV, { color: colors.arcane }]}>Skill Path</Text>
@@ -180,6 +213,7 @@ const styles = StyleSheet.create({
   attrVal: { fontFamily: fonts.display, fontSize: 20, color: colors.text, ...type.num },
   attrHint: { ...type.sub, fontSize: 12, color: colors.muted },
 
+  voiceSub: { ...type.sub, fontSize: 13, color: colors.muted, marginTop: 2 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingHorizontal: space.lg },
   rowK: { ...type.body, fontWeight: '500', color: colors.textDim },
   rowV: { ...type.body, color: colors.text, ...type.num },

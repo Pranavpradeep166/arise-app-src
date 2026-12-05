@@ -4,7 +4,7 @@
 import { Platform } from 'react-native';
 import { Reminders, pushJobs } from './reminders';
 
-const SERVER = process.env.EXPO_PUBLIC_PUSH_URL ?? '';
+import { SERVER } from './server';
 const VAPID_PUBLIC = 'BA2PLlu_kd9Qhi6JXNgYpVtQplI-d7Y4S1ZraXGIzr3i1_lcvXNoavaYIETx8O07r2h6PfLmRHlNfA_E7shhvu4';
 
 export type PushState = 'unsupported' | 'needs-home-screen' | 'no-server' | 'denied' | 'off' | 'on';
