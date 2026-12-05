@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LevelUp } from '../components/LevelUp';
+import { WeeklyCheckin } from '../components/WeeklyCheckin';
+import { needsCheckin } from '../lib/checkin';
 import { useStore } from '../lib/store';
 import { colors, fonts, glow } from '../lib/theme';
 import { BodyScreen } from '../screens/BodyScreen';
@@ -22,6 +24,11 @@ export default function Home() {
   const s = useStore();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('quest');
+  // Pinned after submitting, so the verdict stays up even though the weigh-in is no longer due.
+  const [checkinPinned, setCheckinPinned] = useState(false);
+  const [checkinClosed, setCheckinClosed] = useState(false);
+  const due = s.ready && !!s.profile && s.levelUp == null && s.checkinSnoozedOn !== s.today && needsCheckin(s.weights, s.today);
+  const showCheckin = !checkinClosed && (due || checkinPinned);
 
   if (!s.ready) {
     return (
@@ -64,6 +71,7 @@ export default function Home() {
       </View>
 
       <LevelUp level={s.levelUp} onClose={s.dismissLevelUp} />
+      {showCheckin ? <WeeklyCheckin onSubmitted={() => setCheckinPinned(true)} onClose={() => setCheckinClosed(true)} /> : null}
     </View>
   );
 }

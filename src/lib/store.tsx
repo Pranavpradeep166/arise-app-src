@@ -18,7 +18,11 @@ type Data = {
   weights: { date: string; kg: number }[];
   adaptive: AdaptiveData;
   reminders: Reminders;
+  checkinSnoozedOn: string | null; // "Ask me later" hides the weekly weigh-in for the rest of that day
+  lastVerdict: SavedVerdict | null;
 };
+
+export type SavedVerdict = { date: string; tone: string; headline: string; lines: string[] };
 
 const EMPTY: Data = {
   profile: null,
@@ -29,6 +33,8 @@ const EMPTY: Data = {
   weights: [],
   adaptive: ADAPTIVE_EMPTY,
   reminders: DEFAULT_REMINDERS,
+  checkinSnoozedOn: null,
+  lastVerdict: null,
 };
 
 type Store = Data & {
@@ -43,6 +49,8 @@ type Store = Data & {
   logWeight: (kg: number) => void;
   rateSession: (feel: Feel) => void;
   setReminders: (r: Reminders) => void;
+  snoozeCheckin: () => void;
+  saveVerdict: (v: SavedVerdict) => void;
   reset: () => void;
   missedYesterday: boolean;
 };
@@ -159,6 +167,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [today],
   );
 
+  const snoozeCheckin = useCallback(() => setData((d) => ({ ...d, checkinSnoozedOn: today })), [today]);
+  const saveVerdict = useCallback((lastVerdict: SavedVerdict) => setData((d) => ({ ...d, lastVerdict })), []);
+
   const setReminders = useCallback((reminders: Reminders) => setData((d) => ({ ...d, reminders })), []);
 
   const reset = useCallback(() => {
@@ -183,10 +194,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logWeight,
       rateSession,
       setReminders,
+      snoozeCheckin,
+      saveVerdict,
       reset,
       missedYesterday,
     };
-  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, reset]);
+  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, saveVerdict, reset]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

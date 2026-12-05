@@ -100,6 +100,17 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
         ) : null}
       </Panel>
 
+      {s.lastVerdict ? (
+        <Panel title="LAST SYSTEM VERDICT" accent={colors.gold} style={{ marginTop: space.lg }}>
+          <Text style={styles.verdictHead}>{s.lastVerdict.headline}</Text>
+          {s.lastVerdict.lines.map((l, i) => (
+            <Text key={i} style={styles.note}>
+              {l}
+            </Text>
+          ))}
+        </Panel>
+      ) : null}
+
       <Panel title="DAILY FUEL TARGETS" style={{ marginTop: space.lg }}>
         <View style={styles.grid}>
           <Tile label="Calories" value={t.calories.toLocaleString()} unit="kcal" color={colors.gold} />
@@ -139,6 +150,7 @@ function Tile({ label, value, unit, color }: { label: string; value: string; uni
 }
 
 const styles = StyleSheet.create({
+  verdictHead: { color: colors.text, fontSize: 18, fontWeight: '800' },
   scroll: { padding: space.lg, paddingBottom: 140 },
   title: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 6, marginTop: 4 },
   bigRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },

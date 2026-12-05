@@ -27,6 +27,7 @@ Edits to the code reload live on your phone.
 | **Penalty** | Miss a day → tomorrow adds a penalty quest (extra 500 kcal meal + 50 push-ups) |
 | **Level up** | Full-screen System notice + haptic buzz |
 | **Adaptive System** | Rate each workout (Easy / Just right / Too hard). Next time that workout adds load, adds a rep or holds. Two hard sessions in a row start a deload week; missing 2 training days eases you back in. Calories move ±150 kcal every 2 weeks if your weight trend leaves the 0.25–0.5%/week lean-bulk range (`src/lib/adaptive.ts`) |
+| **Weekly weigh-in** | First open each week (from Monday) asks for your weight, then the System gives a verdict on your pace: praise, a warning, or a calorie change (`src/lib/checkin.ts`). The last verdict stays on the Body tab |
 | **Reminders** | Workout, meal, sleep and weigh-in reminders at times you pick (local notifications, work in Expo Go). Body tab → Reminders |
 
 Weekly split: Mon Upper A (width) · Tue Lower A · Wed Recovery · Thu Upper B · Fri Lower B · Sat Recovery · Sun Rest.
