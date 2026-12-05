@@ -1,0 +1,60 @@
+# ARISE — You know your potential.
+
+A gamified fitness app built around a "System" that sets your daily quests. Clear quests, earn XP, level up, climb ranks E → S.
+Built for a **lean bulk + V-taper** goal (wide lats, capped shoulders, small waist).
+
+## Run it on your iPhone (Expo Go)
+
+1. Install **Expo Go** from the App Store on your iPhone.
+2. On your Mac:
+   ```bash
+   cd "/Users/pranav/Desktop/DF Projects/arise"
+   npx expo start
+   ```
+3. Scan the QR code in the terminal with the iPhone **Camera** app → it opens in Expo Go.
+   Your Mac and iPhone must be on the same Wi-Fi (or run `npx expo start --tunnel`).
+
+Edits to the code reload live on your phone.
+
+## What's in v1
+
+| Screen | What it does |
+|---|---|
+| **Onboarding** | Registers you (height in ft/in or cm, weight, age, gym/home) and calculates calories + protein |
+| **Quest** | Today's quests from a 4-day Upper/Lower V-taper split + recovery + fuel quests. +50 XP bonus when all are cleared |
+| **Status** | Level, rank, streak and the STR / AGI / VIT / DIS attributes |
+| **Body** | Weight log with a trend chart, daily fuel targets |
+| **Penalty** | Miss a day → tomorrow adds a penalty quest (extra 500 kcal meal + 50 push-ups) |
+| **Level up** | Full-screen System notice + haptic buzz |
+
+Weekly split: Mon Upper A (width) · Tue Lower A · Wed Recovery · Thu Upper B · Fri Lower B · Sat Recovery · Sun Rest.
+
+Data is saved on the phone (AsyncStorage). No account or server needed yet.
+
+## Project layout
+
+```
+src/
+  app/            routes (Expo Router): index = main shell, profile = edit modal
+  screens/        Quest, Status, Body, Onboarding
+  components/     System-window UI kit + LevelUp overlay
+  lib/
+    game.ts       levels, ranks, stats, calorie/protein math (pure functions)
+    quests.ts     the daily quest generator / training program
+    store.tsx     app state + on-device persistence
+    theme.ts      colours, spacing, glow
+```
+
+## Roadmap
+
+- **v2 — AI System**: Supabase Edge Function holds the Claude API key and generates personalised quests,
+  adjusts the program from your logs, and powers a coach chat. (The key must never be inside the app.)
+- **v3 — Apple Health**: auto-complete step/workout quests (needs a development build: Xcode or `eas build`).
+- **v4 — iPhone extras**: home-screen widget, Live Activity on the Dynamic Island, progress photos, dungeons (multi-week programs with boss tests), classes.
+
+## Checks
+
+```bash
+npx tsc --noEmit   # typecheck
+npx expo lint      # lint
+```

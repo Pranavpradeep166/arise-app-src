@@ -1,0 +1,182 @@
+import { useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, Label, Mono, Panel } from '../components/ui';
+import { nutritionTargets, parseDay } from '../lib/game';
+import { useStore } from '../lib/store';
+import { colors, fonts, radius, space } from '../lib/theme';
+
+export function BodyScreen({ onEditProfile }: { onEditProfile: () => void }) {
+  const s = useStore();
+  const [input, setInput] = useState('');
+  if (!s.profile) return null;
+
+  const t = nutritionTargets(s.profile);
+  const start = s.weights[0]?.kg ?? s.profile.weightKg;
+  const current = s.weights[s.weights.length - 1]?.kg ?? s.profile.weightKg;
+  const delta = current - start;
+  const recent = [...s.weights].reverse().slice(0, 8);
+  const min = Math.min(...s.weights.map((w) => w.kg), current) - 1;
+  const max = Math.max(...s.weights.map((w) => w.kg), current) + 1;
+
+  const save = () => {
+    const kg = parseFloat(input.replace(',', '.'));
+    if (!kg || kg < 30 || kg > 250) return;
+    s.logWeight(Math.round(kg * 10) / 10);
+    setInput('');
+  };
+
+  const confirmReset = () => {
+    const doReset = () => s.reset();
+    if (Platform.OS === 'web') {
+      if (window.confirm('Erase all progress? This cannot be undone.')) doReset();
+    } else {
+      Alert.alert('Erase all progress?', 'This cannot be undone.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Erase', style: 'destructive', onPress: doReset },
+      ]);
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <Label>[ Growth Log ]</Label>
+      <Text style={styles.title}>BODY</Text>
+
+      <Panel title="WEIGHT" accent={colors.violet} style={{ marginTop: space.lg }}>
+        <View style={styles.bigRow}>
+          <View>
+            <Mono style={styles.big}>{current.toFixed(1)}</Mono>
+            <Label>kg now</Label>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Mono style={[styles.delta, { color: delta >= 0 ? colors.success : colors.danger }]}>
+              {delta >= 0 ? '+' : ''}
+              {delta.toFixed(1)} kg
+            </Mono>
+            <Label>since start</Label>
+          </View>
+        </View>
+
+        {s.weights.length > 1 ? (
+          <View style={styles.chart}>
+            {s.weights.slice(-14).map((w) => (
+              <View key={w.date} style={styles.barCol}>
+                <View style={[styles.chartBar, { height: `${((w.kg - min) / (max - min)) * 100}%` }]} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={styles.inputRow}>
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder="Today's weight (kg)"
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            style={styles.input}
+            onSubmitEditing={save}
+            returnKeyType="done"
+          />
+          <Pressable onPress={save} style={styles.logBtn}>
+            <Mono style={{ color: colors.violet, fontWeight: '800', letterSpacing: 2 }}>LOG</Mono>
+          </Pressable>
+        </View>
+        <Text style={styles.note}>
+          Weigh in the morning, after the toilet, before food. Target pace: +{t.weeklyGainKg[0]}–{t.weeklyGainKg[1]} kg per week.
+        </Text>
+
+        {recent.length ? (
+          <View style={{ marginTop: space.md }}>
+            {recent.map((w) => (
+              <View key={w.date} style={styles.logRow}>
+                <Label>{parseDay(w.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</Label>
+                <Mono style={{ fontSize: 13 }}>{w.kg.toFixed(1)} kg</Mono>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </Panel>
+
+      <Panel title="DAILY FUEL TARGETS" style={{ marginTop: space.lg }}>
+        <View style={styles.grid}>
+          <Tile label="Calories" value={t.calories.toLocaleString()} unit="kcal" color={colors.gold} />
+          <Tile label="Protein" value={String(t.proteinG)} unit="g" color={colors.danger} />
+          <Tile label="Water" value={String(t.waterL)} unit="L" color={colors.primary} />
+          <Tile label="Maintenance" value={t.maintenance.toLocaleString()} unit="kcal" color={colors.muted} />
+        </View>
+        <Text style={styles.note}>
+          Skinny-fat fix: eat in a small surplus, lift heavy 4×/week, and keep protein high. You will add muscle faster than fat. If you gain
+          more than the target pace for 2 weeks, cut 150 kcal.
+        </Text>
+      </Panel>
+
+      <View style={{ marginTop: space.xl, gap: space.md }}>
+        <Button title="EDIT PROFILE" onPress={onEditProfile} tone={colors.textDim} />
+        <Button title="RESET PROGRESS" onPress={confirmReset} tone={colors.danger} />
+      </View>
+    </ScrollView>
+  );
+}
+
+function Tile({ label, value, unit, color }: { label: string; value: string; unit: string; color: string }) {
+  return (
+    <View style={styles.tile}>
+      <Label style={{ fontSize: 9 }}>{label}</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
+        <Mono style={{ fontSize: 22, fontWeight: '800', color }}>{value}</Mono>
+        <Label style={{ fontSize: 10 }}>{unit}</Label>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { padding: space.lg, paddingBottom: 140 },
+  title: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 6, marginTop: 4 },
+  bigRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  big: { fontSize: 44, fontWeight: '800' },
+  delta: { fontSize: 18, fontWeight: '800' },
+  chart: { flexDirection: 'row', height: 70, gap: 4, marginTop: space.lg, alignItems: 'flex-end' },
+  barCol: { flex: 1, height: '100%', justifyContent: 'flex-end' },
+  chartBar: { backgroundColor: colors.violet, borderRadius: 3, minHeight: 4, opacity: 0.85 },
+  inputRow: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
+  input: {
+    flex: 1,
+    height: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    paddingHorizontal: space.md,
+    fontFamily: fonts.mono,
+    fontSize: 15,
+  },
+  logBtn: {
+    height: 48,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.violet,
+    justifyContent: 'center',
+  },
+  note: { color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: space.md },
+  logRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  tile: {
+    width: '48.5%',
+    flexGrow: 1,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+});
