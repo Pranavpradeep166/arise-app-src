@@ -4,6 +4,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
 import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
 import { Quest, planForDay, slotOf, trainingCount } from './quests';
+import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
 
 const STORAGE_KEY = 'arise:v1';
@@ -18,6 +19,7 @@ type Data = {
   weights: { date: string; kg: number }[];
   adaptive: AdaptiveData;
   reminders: Reminders;
+  muted: boolean; // UI sounds off
   checkinSnoozedOn: string | null; // "Ask me later" hides the weekly weigh-in for the rest of that day
   lastVerdict: SavedVerdict | null;
 };
@@ -33,6 +35,7 @@ const EMPTY: Data = {
   weights: [],
   adaptive: ADAPTIVE_EMPTY,
   reminders: DEFAULT_REMINDERS,
+  muted: false,
   checkinSnoozedOn: null,
   lastVerdict: null,
 };
@@ -50,6 +53,7 @@ type Store = Data & {
   rateSession: (feel: Feel) => void;
   setReminders: (r: Reminders) => void;
   snoozeCheckin: () => void;
+  toggleMute: () => void;
   saveVerdict: (v: SavedVerdict) => void;
   reset: () => void;
   missedYesterday: boolean;
@@ -167,6 +171,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [today],
   );
 
+  const toggleMute = useCallback(() => setData((d) => ({ ...d, muted: !d.muted })), []);
+  useEffect(() => sfx.setMuted(data.muted), [data.muted]);
+
   const snoozeCheckin = useCallback(() => setData((d) => ({ ...d, checkinSnoozedOn: today })), [today]);
   const saveVerdict = useCallback((lastVerdict: SavedVerdict) => setData((d) => ({ ...d, lastVerdict })), []);
 
@@ -195,11 +202,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       rateSession,
       setReminders,
       snoozeCheckin,
+      toggleMute,
       saveVerdict,
       reset,
       missedYesterday,
     };
-  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, saveVerdict, reset]);
+  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, reset]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

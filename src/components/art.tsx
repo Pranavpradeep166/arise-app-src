@@ -27,7 +27,7 @@ export function RuneRing({ size, color = colors.primary, children, spin = true }
   const rInner = c - 26;
   const n = Math.max(12, Math.round(size / 9));
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden={!children}>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View
         style={
           spin && !reduced
@@ -68,7 +68,7 @@ export function Emblem({ size = 132, rank, color = colors.primary }: { size?: nu
   const d = `M${s / 2},2 L${s - 2},${s * 0.3} V${s * 0.62} L${s / 2},${s - 2} L2,${s * 0.62} V${s * 0.3} Z`;
   return (
     <RuneRing size={size} color={color}>
-      <View style={[{ width: s, height: s, alignItems: 'center', justifyContent: 'center' }, glow(color, 0.9, 18)]} accessible accessibilityLabel={`Rank ${rank}`}>
+      <View style={{ width: s, height: s, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLabel={`Rank ${rank}`}>
         <Svg width={s} height={s} style={StyleSheet.absoluteFill}>
           <NeonPath d={d} color={color} width={1.4} fill={`${color}22`} />
         </Svg>

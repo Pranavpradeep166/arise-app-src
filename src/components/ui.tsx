@@ -104,7 +104,7 @@ function Plaque({ text, accent }: { text: string; accent: string }) {
 export function Flourish({ color = colors.primary, width = 220 }: { color?: string; width?: number }) {
   const m = width / 2;
   return (
-    <Svg width={width} height={16} style={{ alignSelf: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={width} height={16} style={{ alignSelf: 'center' }}>
       <NeonPath d={`M0,8 H${m - 16} M${m + 16},8 H${width}`} color={color} width={0.8} />
       <NeonPath d={`M${m},1 L${m + 7},8 L${m},15 L${m - 7},8 Z`} color={color} width={1.1} fill={colors.bg} />
       <Path d={`M${m - 26},8 L${m - 18},4 M${m - 26},8 L${m - 18},12 M${m + 26},8 L${m + 18},4 M${m + 26},8 L${m + 18},12`} stroke={color} strokeWidth={1} />
