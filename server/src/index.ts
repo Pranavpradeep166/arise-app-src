@@ -57,7 +57,8 @@ async function send(env: Env, sub: Sub, job: Pick<Job, 'title' | 'body' | 'tag' 
       payload: { title: job.title, body: job.body, tag: job.tag, url: './' },
       adminContact: CONTACT,
       // A reminder that arrives an hour late is worse than none, so expire it after 15 minutes.
-      options: { ttl: 900, urgency: job.urgent ? 'high' : 'normal', topic: job.tag },
+      // No Topic header: Apple's push service rejects it (400 BadWebPushTopic). The notification tag does the replacing.
+      options: { ttl: 900, urgency: job.urgent ? 'high' : 'normal' },
     },
   });
   return fetch(endpoint, { method: 'POST', headers, body });
@@ -162,6 +163,7 @@ export default {
 
     if (path === '/test') {
       const res = await send(env, entry.sub, { title: 'ARISE', body: 'Notifications are on. The System will reach you here.', tag: 'test' });
+      console.log('test push', res.status, res.ok ? '' : await res.clone().text().catch(() => ''));
       return reply(res.ok ? 200 : 502, { ok: res.ok, status: res.status });
     }
 
@@ -175,7 +177,8 @@ export default {
     await Promise.all(
       list.flatMap((e) =>
         dueJobs(e, at).map(async (job) => {
-          const res = await send(env, e.sub, job).catch(() => null);
+          const res = await send(env, e.sub, job).catch((err) => (console.log('push failed', job.tag, String(err)), null));
+          if (res) console.log('push', job.tag, res.status, res.ok ? '' : await res.text().catch(() => ''));
           if (res && (res.status === 404 || res.status === 410)) gone.add(e.sub.endpoint); // subscription expired
         }),
       ),

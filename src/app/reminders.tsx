@@ -150,6 +150,7 @@ export default function RemindersRoute() {
           onToggle={(v) => toggle('wake', v)}
         >
           <TimeRow label="Time" time={r.wake.time} onChange={(t) => setTime('wake', t)} />
+          <AlarmRow time={r.wake.time} />
         </Section>
 
         <Section
@@ -183,7 +184,7 @@ export default function RemindersRoute() {
         {status ? <Text style={styles.status}>{status}</Text> : null}
         <Text style={styles.foot}>
           Reminders follow your iPhone’s sound and Focus settings, so they stay quiet in silent mode. For a wake-up that
-          always rings, also set an alarm in the Clock app.
+          always rings, use Set iPhone alarm under Wake-up call.
         </Text>
       </ScrollView>
     </View>
@@ -328,6 +329,49 @@ function TimeRow({ label, time, onChange }: { label: string; time: Time; onChang
   );
 }
 
+// A web app can only send a notification (one sound, quiet in silent mode). A ringing alarm needs the Clock
+// app, so this hands the time to a one-time "ARISE Alarm" shortcut that sets the iPhone's own alarm.
+const ALARM_SHORTCUT = 'ARISE Alarm';
+const alarmUrl = (t: Time) =>
+  `shortcuts://run-shortcut?name=${encodeURIComponent(ALARM_SHORTCUT)}&input=text&text=${encodeURIComponent(
+    `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`,
+  )}`;
+
+function AlarmRow({ time }: { time: Time }) {
+  const [help, setHelp] = useState(false);
+  const [err, setErr] = useState('');
+  return (
+    <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch', gap: space.sm }]}>
+      <Pressable
+        onPress={() => Linking.openURL(alarmUrl(time)).catch(() => setErr('Couldn’t open Shortcuts. It’s free in the App Store.'))}
+        style={styles.alarmBtn}
+        accessibilityRole="button"
+        accessibilityLabel={`Set iPhone alarm for ${formatTime(time)}`}
+      >
+        <Text style={styles.alarmBtnText}>Set iPhone alarm for {formatTime(time)}</Text>
+      </Pressable>
+      <Text style={styles.rowSub}>
+        A real alarm that rings in silent mode, set in your Clock app. Tap again after you change the time.
+      </Text>
+      {err ? <Text style={styles.warn}>{err}</Text> : null}
+      <Pressable onPress={() => setHelp(!help)} style={styles.settingsBtn} accessibilityRole="button">
+        <Text style={styles.settingsText}>{help ? 'Hide setup' : 'First time? Set up the shortcut'}</Text>
+      </Pressable>
+      {help ? (
+        <Text style={styles.help}>
+          {`One time only, in the Shortcuts app:
+1. Tap +, and name the shortcut exactly ${ALARM_SHORTCUT}.
+2. Add Find Alarms. Tap the filter and set Label contains ARISE.
+3. Add Delete Alarm, so the old ARISE alarm goes away.
+4. Add Create Alarm. Set Time to Shortcut Input, Label to ARISE: Wake up, Hunter, and Repeat to every day.
+5. In Settings › Apps › Shortcuts › Advanced, turn on Allow Deleting Without Confirmation.
+Then come back and tap Set iPhone alarm. Shortcuts opens, sets the alarm, and you can switch back.`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const WEB_TIME = {
   appearance: 'none',
   WebkitAppearance: 'none',
@@ -356,6 +400,9 @@ const styles = StyleSheet.create({
   rowSub: { ...type.sub, color: colors.muted, marginTop: 2 },
   rowLabel: { ...type.body, fontWeight: '500', color: colors.textDim },
   time: { ...type.body, ...type.num, color: colors.text, minWidth: 78, textAlign: 'center' },
+  alarmBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, paddingHorizontal: space.lg },
+  alarmBtnText: { fontSize: 16, fontWeight: '700', color: colors.bg },
+  help: { ...type.sub, fontSize: 14, lineHeight: 21, color: colors.textDim },
   timeBtn: { minHeight: 44, minWidth: 110, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   warn: { ...type.sub, color: colors.gold, marginTop: space.lg },
   deniedBox: { marginTop: space.sm },
