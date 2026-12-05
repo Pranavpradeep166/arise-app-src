@@ -18,6 +18,7 @@ export const colors = {
   success: '#4FE0B5',
   danger: '#FF6B86',
   azure: '#7DB8FF',
+  arcane: '#5EE6F0', // INT
   text: '#EFE9FF',
   textDim: '#B7ABDA', // 8.9:1
   muted: '#8E82B3', // 5.4:1 on panels

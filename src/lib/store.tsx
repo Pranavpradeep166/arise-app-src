@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
 import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
-import { DayPlan, Quest, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
+import { DayPlan, Quest, isTrainingDay, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
+import { mindQuests } from './skills';
 import { weekStart } from './checkin';
 import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
@@ -33,7 +34,7 @@ export type SavedVerdict = { date: string; tone: string; headline: string; lines
 const EMPTY: Data = {
   profile: null,
   xp: 0,
-  statXp: { STR: 0, AGI: 0, VIT: 0, DIS: 0 },
+  statXp: { STR: 0, AGI: 0, VIT: 0, DIS: 0, INT: 0 },
   done: {},
   cleared: [],
   weights: [],
@@ -107,6 +108,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...EMPTY,
           ...saved,
           adaptive: { ...ADAPTIVE_EMPTY, ...saved.adaptive },
+          statXp: { ...EMPTY.statXp, ...saved.statXp },
           reminders,
           programSince: migrating ? dayKey() : (saved.programSince ?? null),
         });
@@ -245,7 +247,8 @@ export function useTodayPlan() {
     const slot = slotOf(today, done, sinceOf(d, today));
     // Judge today's prescription only from earlier days, so ticking quests today doesn't change it.
     const prescription = slot ? prescriptionFor(historyOf(d, today), slot) : undefined;
-    return planForDay(profile, today, missedYesterday, { slot, prescription, kcalAdjust: adaptive.kcalAdjust });
+    const mind = mindQuests(done, today, !isTrainingDay(today));
+    return planForDay(profile, today, missedYesterday, { slot, prescription, kcalAdjust: adaptive.kcalAdjust, mind });
   }, [profile, today, missedYesterday, done, adaptive, programSince]);
 }
 

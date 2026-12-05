@@ -1,12 +1,13 @@
 // Pure game rules: levels, ranks, stats, nutrition targets. No UI, no storage.
 
-export type Stat = 'STR' | 'AGI' | 'VIT' | 'DIS';
-export const STATS: Stat[] = ['STR', 'AGI', 'VIT', 'DIS'];
+export type Stat = 'STR' | 'AGI' | 'VIT' | 'DIS' | 'INT';
+export const STATS: Stat[] = ['STR', 'AGI', 'VIT', 'DIS', 'INT'];
 export const STAT_LABEL: Record<Stat, string> = {
   STR: 'Strength',
   AGI: 'Agility',
   VIT: 'Vitality',
   DIS: 'Discipline',
+  INT: 'Intellect',
 };
 
 export type Sex = 'male' | 'female';

@@ -4,7 +4,7 @@
 import { Mode, Prescription, TrainingSlot, adaptExercise } from './adaptive';
 import { Equipment, Profile, Stat, addDays, nutritionTargets, parseDay } from './game';
 
-export type QuestKind = 'training' | 'nutrition' | 'recovery' | 'penalty';
+export type QuestKind = 'training' | 'nutrition' | 'recovery' | 'mind' | 'penalty';
 
 export type Quest = {
   id: string;
@@ -185,7 +185,7 @@ export function planForDay(
   profile: Profile,
   key: string,
   missedYesterday: boolean,
-  adapt: { slot: TrainingSlot | null; prescription?: Prescription; kcalAdjust?: number },
+  adapt: { slot: TrainingSlot | null; prescription?: Prescription; kcalAdjust?: number; mind?: Quest[] },
 ): DayPlan {
   const kcalAdjust = adapt.kcalAdjust ?? 0;
   const t = nutritionTargets(profile, kcalAdjust);
@@ -207,6 +207,8 @@ export function planForDay(
       quests.push({ id: `ex-${slug(title)}`, kind: 'training', title, detail, focus, cue, stat, xp: 15 });
     });
   }
+
+  if (adapt.mind) quests.push(...adapt.mind);
 
   quests.push(
     { id: 'protein', kind: 'nutrition', title: `Protein ${t.proteinG} g`, detail: 'Spread over 4 meals · eggs, chicken, paneer, whey, dal', stat: 'DIS', xp: 25 },

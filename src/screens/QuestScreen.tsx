@@ -16,6 +16,7 @@ import { colors, fonts, space, type } from '../lib/theme';
 const SECTION: { kind: QuestKind; title: string; accent: string }[] = [
   { kind: 'penalty', title: 'Penalty', accent: colors.danger },
   { kind: 'training', title: 'Training', accent: colors.primary },
+  { kind: 'mind', title: 'Mind', accent: colors.arcane },
   { kind: 'recovery', title: 'Recovery', accent: colors.success },
   { kind: 'nutrition', title: 'Fuel', accent: colors.azure },
 ];
@@ -121,6 +122,11 @@ export function QuestScreen() {
                 <QuestRow key={q.id} quest={q} done={done.has(q.id)} accent={accent} onPress={() => toggle(q)} popKey={pop?.id === q.id ? pop.key : null} />
               ))}
             </Group>
+            {kind === 'mind' ? (
+              <PressScale onPress={() => router.push('/skills')} accessibilityRole="button" style={styles.skillLink}>
+                <Text style={styles.skillLinkText}>Open skill path ›</Text>
+              </PressScale>
+            ) : null}
             {kind === 'training' && left === 0 ? <RateSession feel={s.adaptive.feel[s.today]} onRate={s.rateSession} /> : null}
           </View>
         );
@@ -255,6 +261,8 @@ function RateSession({ feel, onRate }: { feel?: Feel; onRate: (f: Feel) => void 
 }
 
 const styles = StyleSheet.create({
+  skillLink: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  skillLinkText: { fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, color: colors.arcane },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   planLink: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.borderHi, backgroundColor: 'rgba(167,123,255,0.1)' },
   planLinkText: { fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, color: colors.glow },

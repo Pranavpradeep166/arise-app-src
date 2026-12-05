@@ -22,6 +22,7 @@ Edits to the code reload live on your phone.
 |---|---|
 | **Onboarding** | Registers you (height in ft/in or cm, weight, age, gym/home) and calculates calories + protein |
 | **Quest** | Today's quests from a 6-day Push/Pull/Legs split (side delts, lat width, glutes) + fuel quests. +50 XP bonus when all are cleared |
+| **Skill Path** | INT stat for a full-stack Node/React developer: 10 skills ranked by hiring impact (DSA, TypeScript, system design, React/Next.js, Node, Postgres/Redis, AI/LLM, DevOps, testing, performance). Daily: 1 DSA set + 1 45-min focus block; Sunday: a 90-min milestone build |
 | **Status** | Level, rank, streak and the STR / AGI / VIT / DIS attributes |
 | **Body** | Weight log with a trend chart, daily fuel targets |
 | **Penalty** | Miss a day → tomorrow adds a penalty quest (extra 500 kcal meal + 50 push-ups) |

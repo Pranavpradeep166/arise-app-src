@@ -9,7 +9,7 @@ import { STATS, STAT_LABEL, addDays, parseDay, rankFor, statValue } from '../lib
 import { useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, glow, space, type } from '../lib/theme';
 
-const STAT_COLOR = { STR: colors.danger, AGI: colors.success, VIT: colors.azure, DIS: colors.violet } as const;
+const STAT_COLOR = { STR: colors.danger, AGI: colors.success, VIT: colors.azure, DIS: colors.violet, INT: colors.arcane } as const;
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 const WALLPAPER = require('../../assets/wallpaper.jpg');

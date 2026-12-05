@@ -12,6 +12,7 @@ const STAT_COLOR: Record<Stat, string> = {
   AGI: colors.success,
   VIT: colors.azure,
   DIS: colors.violet,
+  INT: colors.arcane,
 };
 
 const STAT_HINT: Record<Stat, string> = {
@@ -19,6 +20,7 @@ const STAT_HINT: Record<Stat, string> = {
   AGI: 'Steps, walks and mobility',
   VIT: 'Sleep and hydration',
   DIS: 'Hitting food targets and penalties',
+  INT: 'DSA, focus blocks and milestone builds',
 };
 
 export function StatusScreen() {
@@ -101,6 +103,10 @@ export function StatusScreen() {
       </Group>
 
       <Group inset={16} style={{ marginTop: space.xl }}>
+        <PressScale onPress={() => router.push('/skills')} accessibilityRole="button" style={styles.row}>
+          <Text style={[styles.rowV, { color: colors.arcane }]}>Skill Path</Text>
+          <Text style={styles.rowK}>Developer INT ›</Text>
+        </PressScale>
         <PressScale onPress={() => router.push('/reminders')} accessibilityRole="button" style={styles.row}>
           <Text style={[styles.rowV, { color: colors.primary }]}>Reminders</Text>
           <Text style={styles.rowK}>{remindersOn(s.reminders)} ›</Text>
