@@ -31,7 +31,9 @@
         {
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "expo-audio",
+      "expo-font"
     ],
     "scheme": "arise",
     "backgroundColor": "#05060B"
