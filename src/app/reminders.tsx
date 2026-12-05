@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Group } from '../components/ui';
-import { Reminders, Time, applyReminders, ensurePermission, formatTime, shiftTime, supported } from '../lib/reminders';
+import { Reminders, Time, applyReminders, ensurePermission, formatTime, scheduleTrial, supported } from '../lib/reminders';
 import { scheduleOf } from '../lib/quests';
 import { useStore } from '../lib/store';
-import { PushState, disablePush, enablePush, pushState, syncPush, testPush } from '../lib/webpush';
+import { PushState, disablePush, enablePush, pushState, syncPush, testPush, testScheduledPush } from '../lib/webpush';
 import { colors, fonts, space, type } from '../lib/theme';
 
 type Key = keyof Reminders;
@@ -22,6 +23,7 @@ export default function RemindersRoute() {
   const web = Platform.OS === 'web';
   const [push, setPush] = useState<PushState | null>(web ? null : 'unsupported');
   const [busy, setBusy] = useState(false);
+  const [trialNote, setTrialNote] = useState('');
   const canSet = supported || push === 'on';
   const weekdays = scheduleOf(s.profile).weekdays;
   const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -74,6 +76,31 @@ export default function RemindersRoute() {
     setPush(await pushState().catch(() => push));
   };
 
+  // Schedules a one-off wake-up call 2 minutes out, through the same path as real reminders.
+  const runTrial = async (fn: () => Promise<string | undefined>) => {
+    setBusy(true);
+    setTrialNote('');
+    try {
+      const at = await fn();
+      if (at) {
+        const [h, m] = at.split(':').map(Number);
+        setTrialNote(`Test wake-up call set for ${formatTime({ hour: h, minute: m })}. Lock your phone and wait.`);
+      }
+    } catch {
+      setTrialNote(web ? 'Couldn’t reach the reminder server. Check your connection and try again.' : 'Couldn’t schedule the test. Try again.');
+    }
+    setBusy(false);
+  };
+  const nativeTrial = async () => {
+    if ((await ensurePermission()) !== 'granted') {
+      setDenied(true);
+      return undefined;
+    }
+    const at = new Date(Date.now() + 120_000);
+    await scheduleTrial(2);
+    return `${at.getHours()}:${at.getMinutes()}`;
+  };
+
   const setTime = (key: Exclude<Key, 'meals'>, time: Time) => s.setReminders({ ...r, [key]: { ...r[key], time } });
   const setMeal = (i: number, time: Time) =>
     s.setReminders({ ...r, meals: { ...r.meals, times: r.meals.times.map((t, j) => (j === i ? time : t)) } });
@@ -96,9 +123,16 @@ export default function RemindersRoute() {
             busy={busy}
             onEnable={() => runPush(() => enablePush(r, weekdays).then((st) => st !== 'on' && Promise.reject()), 'Notifications are on.')}
             onTest={() => runPush(testPush, 'Test sent. It should arrive in a few seconds.')}
+            onTrial={() => runTrial(() => testScheduledPush(r, weekdays))}
             onDisable={() => runPush(disablePush, 'Notifications are off.')}
           />
         ) : null}
+        {supported ? (
+          <Pressable onPress={() => runTrial(nativeTrial)} disabled={busy} style={styles.settingsBtn} accessibilityRole="button">
+            <Text style={styles.settingsText}>Test in 2 minutes</Text>
+          </Pressable>
+        ) : null}
+        {trialNote ? <Text style={[styles.status, { marginTop: space.sm }]}>{trialNote}</Text> : null}
         {denied ? (
           <View style={styles.deniedBox}>
             <Text style={styles.warn}>Notifications are off for this app, so reminders can’t ring.</Text>
@@ -208,12 +242,14 @@ function PushPanel({
   busy,
   onEnable,
   onTest,
+  onTrial,
   onDisable,
 }: {
   state: PushState;
   busy: boolean;
   onEnable: () => void;
   onTest: () => void;
+  onTrial: () => void;
   onDisable: () => void;
 }) {
   return (
@@ -225,9 +261,12 @@ function PushPanel({
         </Pressable>
       ) : null}
       {state === 'on' ? (
-        <View style={{ flexDirection: 'row', gap: space.xl }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl }}>
           <Pressable onPress={onTest} disabled={busy} style={styles.settingsBtn} accessibilityRole="button">
             <Text style={styles.settingsText}>Send a test</Text>
+          </Pressable>
+          <Pressable onPress={onTrial} disabled={busy} style={styles.settingsBtn} accessibilityRole="button">
+            <Text style={styles.settingsText}>Test in 2 minutes</Text>
           </Pressable>
           <Pressable onPress={onDisable} disabled={busy} style={styles.settingsBtn} accessibilityRole="button">
             <Text style={[styles.settingsText, { color: colors.muted }]}>Turn off</Text>
@@ -238,31 +277,72 @@ function PushPanel({
   );
 }
 
+/** A time you can set to any minute: the phone's own time wheel on the web app, the native picker in the app. */
 function TimeRow({ label, time, onChange }: { label: string; time: Time; onChange: (t: Time) => void }) {
+  const [open, setOpen] = useState(false); // Android shows its picker as a dialog
+  const value = `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
+  const date = new Date(2000, 0, 1, time.hour, time.minute);
+  const fromDate = (d?: Date) => d && onChange({ hour: d.getHours(), minute: d.getMinutes() });
   return (
     <View style={styles.row}>
       <Text style={[styles.rowLabel, { flex: 1 }]}>{label}</Text>
-      <Step label="−" a11y={`${label} 15 minutes earlier`} onPress={() => onChange(shiftTime(time, -15))} />
-      <Text style={styles.time} accessibilityLabel={`${label} at ${formatTime(time)}`}>
-        {formatTime(time)}
-      </Text>
-      <Step label="+" a11y={`${label} 15 minutes later`} onPress={() => onChange(shiftTime(time, 15))} />
+      {Platform.OS === 'web' ? (
+        createElement('input', {
+          type: 'time',
+          value,
+          'aria-label': label === 'Time' ? 'Reminder time' : `${label} time`,
+          onChange: (e: { target: { value: string } }) => {
+            const m = /^(\d{2}):(\d{2})/.exec(e.target.value);
+            if (m) onChange({ hour: +m[1], minute: +m[2] });
+          },
+          style: WEB_TIME,
+        })
+      ) : Platform.OS === 'ios' ? (
+        <DateTimePicker
+          value={date}
+          mode="time"
+          display="compact"
+          themeVariant="dark"
+          accentColor={colors.primary}
+          onChange={(_, d) => fromDate(d)}
+          accessibilityLabel={`${label} time`}
+        />
+      ) : (
+        <>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label} at ${formatTime(time)}. Change`} style={styles.timeBtn}>
+            <Text style={styles.time}>{formatTime(time)}</Text>
+          </Pressable>
+          {open ? (
+            <DateTimePicker
+              value={date}
+              mode="time"
+              onChange={(ev, d) => {
+                setOpen(false);
+                if (ev.type === 'set') fromDate(d);
+              }}
+            />
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
 
-function Step({ label, a11y, onPress }: { label: string; a11y: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      style={({ pressed }) => [styles.step, pressed && { backgroundColor: colors.surfaceHi }]}
-    >
-      <Text style={styles.stepText}>{label}</Text>
-    </Pressable>
-  );
-}
+const WEB_TIME = {
+  appearance: 'none',
+  WebkitAppearance: 'none',
+  colorScheme: 'dark',
+  background: 'transparent',
+  color: colors.text,
+  border: `1px solid ${colors.border}`,
+  borderRadius: 10,
+  fontSize: 17,
+  fontVariantNumeric: 'tabular-nums',
+  minHeight: 44,
+  minWidth: 110,
+  padding: '0 12px',
+  textAlign: 'center',
+} as const;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -276,8 +356,7 @@ const styles = StyleSheet.create({
   rowSub: { ...type.sub, color: colors.muted, marginTop: 2 },
   rowLabel: { ...type.body, fontWeight: '500', color: colors.textDim },
   time: { ...type.body, ...type.num, color: colors.text, minWidth: 78, textAlign: 'center' },
-  step: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 20, fontWeight: '600', color: colors.primary, marginTop: -2 },
+  timeBtn: { minHeight: 44, minWidth: 110, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   warn: { ...type.sub, color: colors.gold, marginTop: space.lg },
   deniedBox: { marginTop: space.sm },
   settingsBtn: { alignSelf: 'flex-start', marginTop: space.sm, minHeight: 44, justifyContent: 'center' },

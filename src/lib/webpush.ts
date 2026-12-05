@@ -2,7 +2,7 @@
 // schedule goes to a small server (server/) that sends each reminder at the right minute.
 // On iPhone this needs iOS 16.4+ and ARISE opened from the Home Screen, not from Safari.
 import { Platform } from 'react-native';
-import { Reminders, pushJobs } from './reminders';
+import { Reminders, pushJobs, trialJob } from './reminders';
 
 import { SERVER } from './server';
 const VAPID_PUBLIC = 'BA2PLlu_kd9Qhi6JXNgYpVtQplI-d7Y4S1ZraXGIzr3i1_lcvXNoavaYIETx8O07r2h6PfLmRHlNfA_E7shhvu4';
@@ -65,6 +65,16 @@ export async function syncPush(r: Reminders, weekdays?: number[]): Promise<numbe
   const jobs = pushJobs(r, weekdays);
   await post('/subscribe', { subscription: sub.toJSON(), jobs, tz: tz() });
   return jobs.length;
+}
+
+/** Adds a one-off wake-up call 2 minutes from now, sent by the server's schedule like a real reminder.
+ *  Returns the time it will arrive. The next reminder change re-sends the schedule without it. */
+export async function testScheduledPush(r: Reminders, weekdays?: number[]) {
+  const sub = await (await registration())?.pushManager.getSubscription();
+  if (!sub) throw new Error('Not subscribed');
+  const trial = trialJob();
+  await post('/subscribe', { subscription: sub.toJSON(), jobs: [...pushJobs(r, weekdays), trial], tz: tz() });
+  return trial.time;
 }
 
 export async function testPush() {

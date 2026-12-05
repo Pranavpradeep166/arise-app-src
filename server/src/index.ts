@@ -12,8 +12,9 @@ export interface Env {
   ANTHROPIC_API_KEY?: string; // secret: `wrangler secret put ANTHROPIC_API_KEY`
 }
 
-/** One repeating reminder. Days are JS weekdays (0 = Sunday), time is local "HH:MM". */
-export type Job = { days: number[]; time: string; title: string; body: string; tag: string; urgent?: boolean };
+/** One repeating reminder. Days are JS weekdays (0 = Sunday), time is local "HH:MM".
+ *  With `date` (local "YYYY-MM-DD") it fires only on that day: used for "test in 2 minutes". */
+export type Job = { days: number[]; time: string; title: string; body: string; tag: string; urgent?: boolean; date?: string };
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 type Entry = { sub: Sub; jobs: Job[]; tz: string; updated: number };
 
@@ -27,16 +28,25 @@ const save = (env: Env, list: Entry[]) => env.SUBS.put(KEY, JSON.stringify(list)
 
 /** Weekday and "HH:MM" for an instant in a time zone. */
 export function localSlot(at: Date, tz: string) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    weekday: 'short',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
     .formatToParts(at)
     .reduce<Record<string, string>>((o, p) => ((o[p.type] = p.value), o), {});
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
-  return { day, time: `${parts.hour}:${parts.minute}` };
+  return { day, time: `${parts.hour}:${parts.minute}`, date: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
 export const dueJobs = (e: Entry, at: Date) => {
-  const { day, time } = localSlot(at, e.tz);
-  return e.jobs.filter((j) => j.time === time && j.days.includes(day));
+  const { day, time, date } = localSlot(at, e.tz);
+  return e.jobs.filter((j) => j.time === time && j.days.includes(day) && (!j.date || j.date === date));
 };
 
 async function send(env: Env, sub: Sub, job: Pick<Job, 'title' | 'body' | 'tag' | 'urgent'>) {
@@ -75,6 +85,7 @@ function validEntry(x: any): Entry | string {
       body: String(j.body ?? '').slice(0, 200),
       tag: String(j.tag ?? 'arise').slice(0, 32),
       urgent: !!j.urgent,
+      ...(typeof j.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.date) ? { date: j.date } : {}),
     });
   }
   return { sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, jobs: clean, tz, updated: Date.now() };

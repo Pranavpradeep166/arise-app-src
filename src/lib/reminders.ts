@@ -132,3 +132,26 @@ export function pushJobs(r: Reminders, weekdays: number[] = MON_SAT): PushJob[] 
   if (r.weighIn.on) jobs.push({ days: EVERY_DAY, time: hhmm(r.weighIn.time), ...WEIGH, tag: 'weigh' });
   return jobs;
 }
+
+/** A one-off wake-up call a couple of minutes from now, to check that scheduled reminders reach the phone. */
+export function trialJob(now: Date = new Date(), minutes = 2): PushJob & { date: string } {
+  const at = new Date(now.getTime() + minutes * 60_000);
+  const date = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  return {
+    days: [at.getDay()],
+    time: hhmm({ hour: at.getHours(), minute: at.getMinutes() }),
+    date,
+    title: WAKE.title,
+    body: 'Test wake-up call. Your scheduled reminders reach this phone.',
+    tag: 'trial',
+    urgent: true,
+  };
+}
+
+/** On-device version of the trial: one notification in `minutes` minutes. Doesn't touch your other reminders. */
+export async function scheduleTrial(minutes = 2) {
+  await Notifications.scheduleNotificationAsync({
+    content: { title: WAKE.title, body: 'Test wake-up call. Your reminders reach this phone.', sound: true },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: minutes * 60 },
+  });
+}
