@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Group } from '../components/ui';
 import { Reminders, Time, applyReminders, ensurePermission, formatTime, shiftTime, supported } from '../lib/reminders';
 import { useStore } from '../lib/store';
-import { colors, space, type } from '../lib/theme';
+import { colors, fonts, space, type } from '../lib/theme';
 
 type Key = keyof Reminders;
 const MEAL_NAMES = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
@@ -135,6 +135,7 @@ function Section({
             onValueChange={onToggle}
             disabled={!supported}
             trackColor={{ true: colors.primary, false: colors.surfaceHi }}
+            thumbColor={on ? colors.text : colors.muted}
             accessibilityLabel={`${title} reminders`}
           />
         </View>
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
   doneText: { fontSize: 17, fontWeight: '600', color: colors.primary },
   scroll: { paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.lg, paddingVertical: 10 },
-  rowTitle: { ...type.body, color: colors.text },
+  rowTitle: { fontFamily: fonts.display, fontSize: 17, color: colors.text },
   rowSub: { ...type.sub, color: colors.muted, marginTop: 2 },
   rowLabel: { ...type.body, fontWeight: '500', color: colors.textDim },
   time: { ...type.body, ...type.num, color: colors.text, minWidth: 78, textAlign: 'center' },

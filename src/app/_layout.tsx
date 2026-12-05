@@ -16,7 +16,7 @@ const THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transp
 /** Full-bleed abyss backdrop: a violet bloom up top and faint arcane rings, behind the centred app column. */
 function Backdrop() {
   return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <RadialGradient id="bloom" cx="50%" cy="0%" r="75%">
           <Stop offset="0" stopColor={colors.primary} stopOpacity={0.22} />

@@ -170,6 +170,7 @@ export function Embers({ count = 10, height = 200 }: { count?: number; height?: 
               },
               animationDuration: `${4 + (i % 4)}s`,
               animationDelay: `${(i * 0.7) % 4}s`,
+              animationFillMode: 'backwards', // stay hidden during the delay
               animationIterationCount: 'infinite',
               animationTimingFunction: 'linear',
             }}

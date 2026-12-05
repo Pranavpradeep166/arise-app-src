@@ -33,7 +33,8 @@
         }
       ],
       "expo-audio",
-      "expo-font"
+      "expo-font",
+      "expo-asset"
     ],
     "scheme": "arise",
     "backgroundColor": "#05060B"

@@ -11,8 +11,8 @@ import { Flourish, Panel } from './ui';
 
 const RAYS = Array.from({ length: 16 }, (_, i) => {
   const a = (i / 16) * Math.PI * 2;
-  const r0 = 70;
-  const r1 = i % 2 ? 105 : 125;
+  const r0 = 94;
+  const r1 = i % 2 ? 112 : 128;
   return `M${130 + Math.cos(a) * r0},${130 + Math.sin(a) * r0} L${130 + Math.cos(a) * r1},${130 + Math.sin(a) * r1}`;
 }).join(' ');
 

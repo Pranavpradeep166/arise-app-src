@@ -34,6 +34,14 @@ Weekly split: Mon Upper A (width) · Tue Lower A · Wed Recovery · Thu Upper B 
 
 Data is saved on the phone (AsyncStorage). No account or server needed yet.
 
+## Look and feel
+
+The "Abyss" theme: near-black with violet neon, engraved Cinzel display type, chamfered System frames with title plaques,
+a turning rune circle as the hunter's emblem, glowing bars, an attribute radar and a streak calendar. All art is drawn in code
+with `react-native-svg` (`src/components/ui.tsx`, `src/components/art.tsx`), so it renders the same on iPhone, Android and the web.
+Motion uses Reanimated 4 CSS animations and respects Reduce Motion. UI sounds in `assets/sounds/` were synthesised for ARISE
+(no third-party audio) and can be muted from the speaker icon on the Hunter tab. On a laptop the app is a centred 480pt column.
+
 ## Project layout
 
 ```
