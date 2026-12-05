@@ -56,7 +56,11 @@ self.addEventListener('notificationclick', (e) => {
     (async () => {
       const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const app = open.find((c) => c.url.startsWith(self.registration.scope));
-      if (app) return app.focus();
+      if (app) {
+        // Already open: show the wake-up scene in it, otherwise just bring it forward.
+        if (url.includes('awaken=1') && 'navigate' in app) return app.navigate(url).then((c) => (c || app).focus());
+        return app.focus();
+      }
       return self.clients.openWindow(url);
     })(),
   );

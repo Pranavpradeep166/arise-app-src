@@ -5,6 +5,8 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Group } from '../components/ui';
 import { Reminders, Time, applyReminders, ensurePermission, formatTime, scheduleTrial, supported } from '../lib/reminders';
+import { openAwaken } from '../lib/awaken';
+import { clearCustomTrack, customTrack, saveCustomTrack } from '../lib/awakenAudio';
 import { scheduleOf } from '../lib/quests';
 import { useStore } from '../lib/store';
 import { PushState, disablePush, enablePush, pushState, syncPush, testPush, testScheduledPush } from '../lib/webpush';
@@ -151,6 +153,7 @@ export default function RemindersRoute() {
         >
           <TimeRow label="Time" time={r.wake.time} onChange={(t) => setTime('wake', t)} />
           <AlarmRow time={r.wake.time} />
+          <WakeSceneRow />
         </Section>
 
         <Section
@@ -337,6 +340,63 @@ const alarmUrl = (t: Time) =>
     `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`,
   )}`;
 
+const SCENE_URL = 'https://arise-app.arise-push.workers.dev/?awaken=1';
+
+/** Preview the wake-up scene and choose its music: the ARISE theme or your own song from Files. */
+function WakeSceneRow() {
+  const [track, setTrack] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    customTrack().then((t) => setTrack(t?.name ?? null));
+  }, []);
+  const pick = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'audio/*';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      if (f.size > 25 * 1024 * 1024) return setMsg('That file is over 25 MB. Choose a shorter song.');
+      try {
+        await saveCustomTrack(f);
+        setTrack(f.name);
+        setMsg('');
+      } catch {
+        setMsg('Couldn’t save that song. Try another file.');
+      }
+    };
+    input.click();
+  };
+  return (
+    <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch', gap: space.xs }]}>
+      <Text style={styles.rowLabel}>Wake-up scene</Text>
+      <Text style={styles.rowSub}>
+        Opens when you tap the wake-up notification or first open ARISE after your wake-up time. Music: {track ?? 'ARISE theme'}.
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl }}>
+        <Pressable onPress={openAwaken} style={styles.settingsBtn} accessibilityRole="button">
+          <Text style={styles.settingsText}>Preview</Text>
+        </Pressable>
+        {Platform.OS === 'web' ? (
+          <Pressable onPress={pick} style={styles.settingsBtn} accessibilityRole="button">
+            <Text style={styles.settingsText}>{track ? 'Change song' : 'Use my own song'}</Text>
+          </Pressable>
+        ) : null}
+        {track ? (
+          <Pressable
+            onPress={() => clearCustomTrack().then(() => setTrack(null)).catch(() => {})}
+            style={styles.settingsBtn}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.settingsText, { color: colors.muted }]}>Use ARISE theme</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {msg ? <Text style={styles.warn}>{msg}</Text> : null}
+    </View>
+  );
+}
+
 function AlarmRow({ time }: { time: Time }) {
   const [help, setHelp] = useState(false);
   const [err, setErr] = useState('');
@@ -365,7 +425,12 @@ function AlarmRow({ time }: { time: Time }) {
 3. Add Delete Alarm, so the old ARISE alarm goes away.
 4. Add Create Alarm. Set Time to Shortcut Input, Label to ARISE: Wake up, Hunter, and Repeat to every day.
 5. In Settings › Apps › Shortcuts › Advanced, turn on Allow Deleting Without Confirmation.
-Then come back and tap Set iPhone alarm. Shortcuts opens, sets the alarm, and you can switch back.`}
+Then come back and tap Set iPhone alarm. Shortcuts opens, sets the alarm, and you can switch back.
+
+To start the wake-up scene when you stop the alarm:
+6. In Shortcuts, open Automation, tap +, choose Alarm, then Is Stopped, and pick the ARISE alarm. Choose Run Immediately.
+7. Add Open URLs with ${SCENE_URL}
+That opens the scene in Safari with the ARISE theme. For your quests and your own song, tap the Wake up, Hunter notification instead, or open ARISE from your Home Screen.`}
         </Text>
       ) : null}
     </View>

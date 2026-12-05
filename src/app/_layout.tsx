@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { AwakenScene } from '../components/AwakenScene';
 import { initNotifications } from '../lib/reminders';
 import { StoreProvider } from '../lib/store';
 import { MAX_WIDTH, colors } from '../lib/theme';
@@ -89,6 +90,7 @@ export default function RootLayout() {
               </Stack>
             ) : null}
           </View>
+          {loaded ? <AwakenScene /> : null}
         </View>
       </StoreProvider>
       </ThemeProvider>

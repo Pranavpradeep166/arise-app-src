@@ -54,7 +54,8 @@ async function send(env: Env, sub: Sub, job: Pick<Job, 'title' | 'body' | 'tag' 
     privateJWK: env.VAPID_PRIVATE_JWK,
     subscription: sub,
     message: {
-      payload: { title: job.title, body: job.body, tag: job.tag, url: './' },
+      // The wake-up call opens the wake-up scene.
+      payload: { title: job.title, body: job.body, tag: job.tag, url: job.tag === 'wake' || job.tag === 'trial' ? './?awaken=1' : './' },
       adminContact: CONTACT,
       // A reminder that arrives an hour late is worse than none, so expire it after 15 minutes.
       // No Topic header: Apple's push service rejects it (400 BadWebPushTopic). The notification tag does the replacing.
