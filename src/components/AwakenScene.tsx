@@ -14,6 +14,7 @@ import { RuneRing } from './art';
 import { Flourish } from './ui';
 
 const SIZE = 300;
+const MAX_MUSIC_MS = 5 * 60_000;
 const C = SIZE / 2;
 const RAYS = Array.from({ length: 24 }, (_, i) => {
   const a = (i / 24) * Math.PI * 2;
@@ -66,9 +67,18 @@ export function AwakenScene() {
   };
 
   // Try to start the music by itself; iPhone usually wants a tap first, which "Rise" gives it.
+  // It stops when the scene closes, when you leave the app, and after 5 minutes at most.
   useEffect(() => {
-    if (open && Platform.OS === 'web') rise();
-    return stop;
+    if (!open || Platform.OS !== 'web') return;
+    rise();
+    const hide = () => document.visibilityState === 'hidden' && stop();
+    document.addEventListener('visibilitychange', hide);
+    const cap = setTimeout(stop, MAX_MUSIC_MS);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      clearTimeout(cap);
+      stop();
+    };
   }, [open]);
 
   const close = () => {
@@ -153,6 +163,11 @@ export function AwakenScene() {
             </Pressable>
           ) : null}
           {blocked && !playing ? <Text style={styles.hint}>Tap Rise to start the music.</Text> : null}
+          {playing ? (
+            <Pressable onPress={stop} style={styles.stop} accessibilityRole="button">
+              <Text style={styles.stopText}>Stop music</Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={close} style={[styles.enter, !playing && Platform.OS === 'web' && styles.enterQuiet]} accessibilityRole="button">
             <Text style={[styles.enterText, !playing && Platform.OS === 'web' && { color: colors.textDim }]}>Begin today’s quests</Text>
           </Pressable>
@@ -178,6 +193,8 @@ const styles = StyleSheet.create({
   rise: { minHeight: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   riseText: { fontFamily: fonts.displayHeavy, fontSize: 20, letterSpacing: 4, color: colors.bg },
   hint: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+  stop: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  stopText: { fontSize: 15, fontWeight: '600', color: colors.textDim },
   enter: { minHeight: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   enterQuiet: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
   enterText: { fontSize: 16, fontWeight: '700', color: colors.bg },
