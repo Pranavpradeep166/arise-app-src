@@ -1,7 +1,7 @@
 import { Cinzel_500Medium, Cinzel_700Bold, Cinzel_900Black, useFonts } from '@expo-google-fonts/cinzel';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { initNotifications } from '../lib/reminders';
@@ -16,6 +16,9 @@ const THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transp
 /** Full-bleed abyss backdrop: a violet bloom up top and faint arcane rings, behind the centred app column. */
 function Backdrop() {
   return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]} pointerEvents="none">
+    {/* The wallpaper, kept very faint so text contrast on every screen is unchanged. */}
+    <Image source={require('../../assets/wallpaper.jpg')} resizeMode="cover" style={styles.wall} />
     <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <RadialGradient id="bloom" cx="50%" cy="0%" r="75%">
@@ -23,11 +26,11 @@ function Backdrop() {
           <Stop offset="1" stopColor={colors.bg} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Rect width="100%" height="100%" fill={colors.bg} />
       <Rect width="100%" height="70%" fill="url(#bloom)" />
       <Circle cx="50%" cy="18%" r="210" stroke={colors.primary} strokeOpacity={0.07} strokeWidth={1} fill="none" />
       <Circle cx="50%" cy="18%" r="260" stroke={colors.primary} strokeOpacity={0.05} strokeWidth={1} strokeDasharray="2 8" fill="none" />
     </Svg>
+    </View>
   );
 }
 
@@ -59,6 +62,7 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  wall: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.1 },
   root: { flex: 1, backgroundColor: colors.bg },
   column: { flex: 1, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
 });

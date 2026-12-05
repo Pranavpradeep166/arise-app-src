@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, G, Image as SvgImage, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { Embers, Emblem, Radar } from '../components/art';
 import { Bar, Flourish, NeonPath, Panel, PressScale } from '../components/ui';
 import { Achievement, achievements } from '../lib/achievements';
@@ -11,6 +11,35 @@ import { colors, fonts, glow, space, type } from '../lib/theme';
 
 const STAT_COLOR = { STR: colors.danger, AGI: colors.success, VIT: colors.azure, DIS: colors.violet } as const;
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+const WALLPAPER = require('../../assets/wallpaper.jpg');
+
+/**
+ * The throne-room wallpaper behind the hero. A dark scrim keeps the name and level readable,
+ * and a mask fades the art out at the bottom so it melts into the page backdrop with no edge.
+ */
+function HeroArt() {
+  return (
+    <View style={styles.art} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#fff" stopOpacity={1} />
+            <Stop offset="0.6" stopColor="#fff" stopOpacity={0.85} />
+            <Stop offset="1" stopColor="#fff" stopOpacity={0} />
+          </LinearGradient>
+          <Mask id="heroMask" x="0" y="0" width="100%" height="100%">
+            <Rect width="100%" height="100%" fill="url(#heroFade)" />
+          </Mask>
+        </Defs>
+        <G mask="url(#heroMask)">
+          <SvgImage href={WALLPAPER} width="100%" height="100%" preserveAspectRatio="xMidYMin slice" opacity={0.6} />
+          <Rect width="100%" height="100%" fill={colors.bg} opacity={0.5} />
+        </G>
+      </Svg>
+    </View>
+  );
+}
 
 /** ISO week number, for the W-49 style labels on the streak calendar. */
 function isoWeek(key: string) {
@@ -43,6 +72,7 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <HeroArt />
       <View style={styles.topRow}>
         <Text style={styles.date}>{parseDay(s.today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
         <Pressable
@@ -244,6 +274,7 @@ function Trophy({ a }: { a: Achievement }) {
 }
 
 const styles = StyleSheet.create({
+  art: { position: 'absolute', top: 0, left: 0, right: 0, height: 540 },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 140 },
   topRow: { flexDirection: 'row', alignItems: 'center' },
   date: { ...type.section, color: colors.muted, flex: 1 },
