@@ -78,8 +78,7 @@ right minute in the phone's time zone, including a daily 5:00 AM wake-up call.
 
 Deploy (once): `cd server && npm install && npx wrangler login`, then
 `npx wrangler kv namespace create SUBS` (put the id in `wrangler.toml`),
-`npx wrangler secret put VAPID_PRIVATE_JWK` and `npm run deploy`. Put the Worker URL in
-`EXPO_PUBLIC_PUSH_URL` in `.github/workflows/deploy-web.yml`.
+`npx wrangler secret put VAPID_PRIVATE_JWK` and `npm run deploy`. The app reads the Worker URL from `src/lib/server.ts`.
 
 ## The System's voice (Claude)
 

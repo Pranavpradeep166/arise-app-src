@@ -44,7 +44,9 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "build:web": "expo export -p web",
+    "deploy:web": "npm test && expo export -p web && npx --prefix server wrangler deploy"
   },
   "private": true
 }

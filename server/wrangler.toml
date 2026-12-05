@@ -7,7 +7,8 @@ compatibility_date = "2026-11-01"
 crons = ["* * * * *"]
 
 [vars]
-ALLOWED_ORIGIN = "https://pranavpradeep166.github.io"
+# The web app, plus the old GitHub Pages address while you move over.
+ALLOWED_ORIGINS = "https://arise-app.arise-push.workers.dev,https://pranavpradeep166.github.io"
 
 # KV namespace created with `npx wrangler kv namespace create SUBS`.
 [[kv_namespaces]]

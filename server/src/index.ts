@@ -8,7 +8,7 @@ import { MODELS, ModelChoice, takeQuota, writeSystemMessage } from './ai';
 export interface Env {
   SUBS: KVNamespace;
   VAPID_PRIVATE_JWK: string; // secret: `wrangler secret put VAPID_PRIVATE_JWK`
-  ALLOWED_ORIGIN: string; // the app's origin, e.g. https://pranavpradeep166.github.io
+  ALLOWED_ORIGINS: string; // the app's origins, comma-separated
   ANTHROPIC_API_KEY?: string; // secret: `wrangler secret put ANTHROPIC_API_KEY`
 }
 
@@ -20,7 +20,7 @@ type Entry = { sub: Sub; jobs: Job[]; tz: string; updated: number };
 const KEY = 'subs';
 const MAX_SUBS = 10; // a personal app: a phone or two, plus a few stale ones
 const MAX_JOBS = 30;
-const CONTACT = 'https://pranavpradeep166.github.io/arise-app/';
+const CONTACT = 'https://arise-app.arise-push.workers.dev/';
 
 const load = async (env: Env) => ((await env.SUBS.get(KEY, 'json')) as Entry[] | null) ?? [];
 const save = (env: Env, list: Entry[]) => env.SUBS.put(KEY, JSON.stringify(list));
@@ -107,9 +107,10 @@ export default {
     const origin = req.headers.get('Origin') ?? '';
     const path = new URL(req.url).pathname;
     // The phone app (Expo Go) sends no Origin; browsers always do. Spend is capped by daily limits either way.
-    const allowed = origin === env.ALLOWED_ORIGIN || /^http:\/\/localhost(:\d+)?$/.test(origin) || (!origin && path === '/ai');
+    const origins = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim());
+    const allowed = origins.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) || (!origin && path === '/ai');
     const cors = {
-      'Access-Control-Allow-Origin': allowed ? origin : env.ALLOWED_ORIGIN,
+      'Access-Control-Allow-Origin': allowed && origin ? origin : origins[0],
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       Vary: 'Origin',

@@ -1,5 +1,5 @@
 // Extends app.json. EXPO_BASE_URL lets the web build live under a sub-path,
-// e.g. /arise-app on GitHub Pages; it's unset for local development.
+// Set it only when the app is served from a sub-path; Cloudflare serves it from the root.
 module.exports = ({ config }) => ({
   ...config,
   experiments: {
