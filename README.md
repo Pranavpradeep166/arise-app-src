@@ -74,4 +74,4 @@ npx expo lint      # lint
 
 ## License
 
-Copyright © 2026 Pranav Pradeep (Pranavpradeep166). All rights reserved. The code is visible for reference only; please ask before reusing it.
+Copyright © 2026 Pranavpradeep166. All rights reserved. The code is visible for reference only; please ask before reusing it.
