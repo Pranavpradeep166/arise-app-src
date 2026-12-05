@@ -1,7 +1,7 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { Embers, RuneRing } from '../components/art';
 import { useEffect, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, Chip, Label, Mono, Panel } from '../components/ui';
+import { Button, Chip, Flourish, Label, Mono, Panel } from '../components/ui';
 import { Equipment, Sex, bmi, nutritionTargets } from '../lib/game';
 import { useStore } from '../lib/store';
 import { colors, fonts, radius, space } from '../lib/theme';
@@ -51,16 +51,21 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {!editing ? (
           <Animated.View style={[styles.hero, { opacity: fade }]}>
-            <LinearGradient colors={[`${colors.primary}30`, 'transparent']} style={styles.heroGlow} />
-            <Label style={{ color: colors.primary }}>[ The System has chosen you ]</Label>
-            <Text style={styles.logo}>ARISE</Text>
+            <Embers count={10} height={220} />
+            <RuneRing size={210}>
+              <Text style={styles.logo}>Arise</Text>
+            </RuneRing>
+            <Text style={styles.chosen}>The System has chosen you</Text>
+            <Flourish width={200} />
             <Text style={styles.tagline}>You know your potential.</Text>
           </Animated.View>
         ) : (
-          <Text style={styles.editTitle}>EDIT PROFILE</Text>
+          <Text style={styles.editTitle} accessibilityRole="header">
+            Edit profile
+          </Text>
         )}
 
-        <Panel title="PLAYER REGISTRATION">
+        <Panel title="Registration">
           <Field label="Hunter name">
             <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.muted} style={styles.input} />
           </Field>
@@ -104,7 +109,7 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
         </Panel>
 
         {preview ? (
-          <Panel title="SYSTEM ANALYSIS" accent={colors.violet} style={{ marginTop: space.lg }}>
+          <Panel title="System Analysis" style={{ marginTop: space.lg }}>
             <Text style={styles.analysis}>
               Height <Mono style={styles.hl}>{heightCm} cm</Mono> · BMI <Mono style={styles.hl}>{preview.bmi.toFixed(1)}</Mono>
               {preview.bmi < 18.5 ? ' (underweight)' : ''}
@@ -155,21 +160,21 @@ function UnitInput({ value, onChange, unit, placeholder, decimal, grow }: { valu
 }
 
 const styles = StyleSheet.create({
-  scroll: { padding: space.lg, paddingBottom: 80 },
+  scroll: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 80 },
   hero: { alignItems: 'center', paddingTop: space.xxl, paddingBottom: space.xxl },
-  heroGlow: { position: 'absolute', top: 0, left: -40, right: -40, height: 220, borderRadius: 200 },
   logo: {
-    fontFamily: fonts.mono,
+    fontFamily: fonts.displayHeavy,
     color: colors.text,
-    fontSize: 56,
-    fontWeight: '900',
-    letterSpacing: 14,
-    marginTop: space.md,
+    fontSize: 34,
+    letterSpacing: 3,
+    textTransform: 'uppercase',
     textShadowColor: colors.primary,
-    textShadowRadius: 24,
+    textShadowRadius: 18,
+    textShadowOffset: { width: 0, height: 0 },
   },
-  tagline: { color: colors.textDim, fontSize: 16, marginTop: space.sm, letterSpacing: 1 },
-  editTitle: { color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: 5, marginVertical: space.lg },
+  chosen: { fontFamily: fonts.display, color: colors.glow, fontSize: 15, letterSpacing: 1.5, marginTop: space.lg, marginBottom: space.sm },
+  tagline: { color: colors.textDim, fontSize: 16, marginTop: space.sm, fontStyle: 'italic' },
+  editTitle: { fontFamily: fonts.display, color: colors.text, fontSize: 28, marginVertical: space.lg },
   row: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   input: {
     height: 48,
@@ -182,7 +187,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   unitWrap: { flexDirection: 'row', alignItems: 'center' },
-  unitInput: { flex: 1, color: colors.text, fontSize: 16, fontFamily: fonts.mono, height: '100%' },
+  unitInput: { flex: 1, color: colors.text, fontSize: 16, height: '100%' },
   analysis: { color: colors.textDim, fontSize: 14, lineHeight: 22 },
   hl: { color: colors.text, fontWeight: '700', fontSize: 13 },
 });

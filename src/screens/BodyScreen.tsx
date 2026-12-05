@@ -4,7 +4,7 @@ import { Button, Label, Mono, Panel } from '../components/ui';
 import { weeklyTrend } from '../lib/adaptive';
 import { nutritionTargets, parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
-import { colors, fonts, radius, space } from '../lib/theme';
+import { colors, fonts, radius, space, type } from '../lib/theme';
 
 export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () => void; onReminders: () => void }) {
   const s = useStore();
@@ -41,10 +41,12 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <Label>[ Growth Log ]</Label>
-      <Text style={styles.title}>BODY</Text>
+      <Text style={styles.kicker}>Growth log</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        Body
+      </Text>
 
-      <Panel title="WEIGHT" accent={colors.violet} style={{ marginTop: space.lg }}>
+      <Panel title="Weight" style={{ marginTop: space.lg }}>
         <View style={styles.bigRow}>
           <View>
             <Mono style={styles.big}>{current.toFixed(1)}</Mono>
@@ -80,8 +82,8 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
             onSubmitEditing={save}
             returnKeyType="done"
           />
-          <Pressable onPress={save} style={styles.logBtn}>
-            <Mono style={{ color: colors.violet, fontWeight: '800', letterSpacing: 2 }}>LOG</Mono>
+          <Pressable onPress={save} style={styles.logBtn} accessibilityRole="button" accessibilityLabel="Log weight">
+            <Text style={styles.logText}>Log</Text>
           </Pressable>
         </View>
         <Text style={styles.note}>
@@ -101,7 +103,7 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
       </Panel>
 
       {s.lastVerdict ? (
-        <Panel title="LAST SYSTEM VERDICT" accent={colors.gold} style={{ marginTop: space.lg }}>
+        <Panel title="Last Verdict" accent={colors.gold} style={{ marginTop: space.lg }}>
           <Text style={styles.verdictHead}>{s.lastVerdict.headline}</Text>
           {s.lastVerdict.lines.map((l, i) => (
             <Text key={i} style={styles.note}>
@@ -111,7 +113,7 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
         </Panel>
       ) : null}
 
-      <Panel title="DAILY FUEL TARGETS" style={{ marginTop: space.lg }}>
+      <Panel title="Daily Fuel" style={{ marginTop: space.lg }}>
         <View style={styles.grid}>
           <Tile label="Calories" value={t.calories.toLocaleString()} unit="kcal" color={colors.gold} />
           <Tile label="Protein" value={String(t.proteinG)} unit="g" color={colors.danger} />
@@ -140,25 +142,27 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
 function Tile({ label, value, unit, color }: { label: string; value: string; unit: string; color: string }) {
   return (
     <View style={styles.tile}>
-      <Label style={{ fontSize: 9 }}>{label}</Label>
+      <Label>{label}</Label>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
-        <Mono style={{ fontSize: 22, fontWeight: '800', color }}>{value}</Mono>
-        <Label style={{ fontSize: 10 }}>{unit}</Label>
+        <Text style={{ fontFamily: fonts.display, fontSize: 22, color }}>{value}</Text>
+        <Label style={{ fontSize: 11 }}>{unit}</Label>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  verdictHead: { color: colors.text, fontSize: 18, fontWeight: '800' },
-  scroll: { padding: space.lg, paddingBottom: 140 },
-  title: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 6, marginTop: 4 },
+  verdictHead: { fontFamily: fonts.display, color: colors.text, fontSize: 18 },
+  kicker: { ...type.section, color: colors.muted },
+  logText: { fontFamily: fonts.display, color: colors.primary, fontSize: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
+  scroll: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 140 },
+  title: { ...type.display, color: colors.text, marginTop: 2 },
   bigRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  big: { fontSize: 44, fontWeight: '800' },
+  big: { fontFamily: fonts.displayHeavy, fontSize: 44 },
   delta: { fontSize: 18, fontWeight: '800' },
   chart: { flexDirection: 'row', height: 70, gap: 4, marginTop: space.lg, alignItems: 'flex-end' },
   barCol: { flex: 1, height: '100%', justifyContent: 'flex-end' },
-  chartBar: { backgroundColor: colors.violet, borderRadius: 3, minHeight: 4, opacity: 0.85 },
+  chartBar: { backgroundColor: `${colors.primary}66`, borderTopWidth: 2, borderTopColor: colors.glow, borderTopLeftRadius: 3, borderTopRightRadius: 3, minHeight: 4 },
   inputRow: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
   input: {
     flex: 1,
@@ -169,18 +173,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     color: colors.text,
     paddingHorizontal: space.md,
-    fontFamily: fonts.mono,
-    fontSize: 15,
+    fontSize: 16,
   },
   logBtn: {
     height: 48,
     paddingHorizontal: space.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.violet,
+    borderColor: colors.primary,
+    backgroundColor: `${colors.primary}1A`,
     justifyContent: 'center',
+    minWidth: 64,
+    alignItems: 'center',
   },
-  note: { color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: space.md },
+  note: { color: colors.textDim, fontSize: 13, lineHeight: 19, marginTop: space.md },
   logRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
