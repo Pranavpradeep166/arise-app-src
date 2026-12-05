@@ -1,7 +1,10 @@
 import { Cinzel_500Medium, Cinzel_700Bold, Cinzel_900Black, useFonts } from '@expo-google-fonts/cinzel';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
+import { DarkTheme, ErrorBoundaryProps, Stack, ThemeProvider } from 'expo-router';
+import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { initNotifications } from '../lib/reminders';
@@ -34,6 +37,36 @@ function Backdrop() {
   );
 }
 
+/**
+ * Shown instead of a blank screen if something crashes. Your data is untouched; this offers a retry
+ * and a way to copy the raw save out, just in case.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const raw = await AsyncStorage.getItem('arise:v1').catch(() => null);
+    if (raw) {
+      await Clipboard.setStringAsync(raw);
+      setCopied(true);
+    }
+  };
+  return (
+    <View style={styles.crash}>
+      <Text style={styles.crashTitle}>Something broke.</Text>
+      <Text style={styles.crashBody}>Your progress is safe on this phone. Try again, or copy your data as a backup first.</Text>
+      <Text style={styles.crashError} numberOfLines={4}>
+        {error.message}
+      </Text>
+      <Pressable onPress={retry} style={styles.crashBtn} accessibilityRole="button">
+        <Text style={styles.crashBtnText}>Try again</Text>
+      </Pressable>
+      <Pressable onPress={copy} style={styles.crashBtn} accessibilityRole="button">
+        <Text style={[styles.crashBtnText, { color: colors.textDim }]}>{copied ? 'Data copied' : 'Copy my data'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts({ Cinzel_500Medium, Cinzel_700Bold, Cinzel_900Black });
   return (
@@ -52,6 +85,7 @@ export default function RootLayout() {
                 <Stack.Screen name="reminders" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
                 <Stack.Screen name="plan" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
                 <Stack.Screen name="skills" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
+                <Stack.Screen name="backup" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
               </Stack>
             ) : null}
           </View>
@@ -63,6 +97,12 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  crash: { flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: 32 },
+  crashTitle: { fontSize: 28, fontWeight: '700', color: colors.text },
+  crashBody: { fontSize: 16, lineHeight: 22, color: colors.textDim, marginTop: 12 },
+  crashError: { fontSize: 13, color: colors.muted, marginTop: 16, fontFamily: 'Menlo' },
+  crashBtn: { minHeight: 48, justifyContent: 'center', marginTop: 12 },
+  crashBtnText: { fontSize: 17, fontWeight: '600', color: colors.primary },
   wall: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.1 },
   root: { flex: 1, backgroundColor: colors.bg },
   column: { flex: 1, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },

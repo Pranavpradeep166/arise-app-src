@@ -1,6 +1,7 @@
 // App state, persisted on-device with AsyncStorage.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
 import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
 import { DayPlan, Quest, isTrainingDay, required, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
@@ -10,6 +11,9 @@ import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
 
 const STORAGE_KEY = 'arise:v1';
+/** Copy of the save as it was when the app last opened cleanly: a fallback if the main save is ever damaged. */
+const BACKUP_KEY = 'arise:v1:backup';
+const CORRUPT_KEY = 'arise:v1:corrupt';
 export const DAY_CLEAR_BONUS = 50;
 
 type Data = {
@@ -63,9 +67,53 @@ type Store = Data & {
   saveVerdict: (v: SavedVerdict) => void;
   reset: () => void;
   missedYesterday: boolean;
+  /** The whole save as a JSON backup string. */
+  exportData: () => string;
+  /** Replaces all data with a backup. Returns an error message, or null when it worked. */
+  importData: (text: string) => string | null;
+  /** Set when the main save couldn't be read and the app fell back to the last good copy. */
+  recoveredFromBackup: boolean;
 };
 
 const Ctx = createContext<Store | null>(null);
+
+/**
+ * Turns a parsed save (or backup) into current-format Data, or null if it isn't an ARISE save.
+ * Older saves predate some fields, so new defaults fill the gaps.
+ */
+export function hydrate(raw: unknown, today: string): { data: Data; migrated: boolean } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  // Accept an exported backup ({ app: 'arise', data }) as well as the raw save.
+  const r = raw as Record<string, unknown>;
+  const saved = (r.app === 'arise' && r.data && typeof r.data === 'object' ? r.data : r) as Partial<Data>;
+  if (saved.profile !== null && saved.profile !== undefined && typeof saved.profile !== 'object') return null;
+  if (saved.done !== undefined && (typeof saved.done !== 'object' || Array.isArray(saved.done))) return null;
+  if (!saved.profile && !saved.done) return null;
+  const migrated = !!saved.profile && !saved.programSince;
+  return {
+    migrated,
+    data: {
+      ...EMPTY,
+      ...saved,
+      done: saved.done ?? {},
+      cleared: Array.isArray(saved.cleared) ? saved.cleared : [],
+      weights: Array.isArray(saved.weights) ? saved.weights : [],
+      adaptive: { ...ADAPTIVE_EMPTY, ...saved.adaptive },
+      statXp: { ...EMPTY.statXp, ...saved.statXp },
+      reminders: { ...DEFAULT_REMINDERS, ...saved.reminders },
+      programSince: migrated ? today : (saved.programSince ?? null),
+    },
+  };
+}
+
+const parse = (raw: string | null) => {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined; // damaged
+  }
+};
 
 /** First day that counts for the training queue and the adaptive rules. */
 export function sinceOf(d: Pick<Data, 'profile' | 'programSince'>, today: string) {
@@ -91,28 +139,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(EMPTY);
   const [ready, setReady] = useState(false);
   const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [recoveredFromBackup, setRecovered] = useState(false);
   const loaded = useRef(false);
-  const today = dayKey();
+
+  // "Today" follows the clock: refresh it when the app comes back to the foreground and once a minute,
+  // so a phone left open overnight doesn't log the morning's quests to yesterday.
+  const [today, setToday] = useState(dayKey);
+  useEffect(() => {
+    const sync = () => setToday((t) => (t === dayKey() ? t : dayKey()));
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && sync());
+    const id = setInterval(sync, 60_000);
+    return () => {
+      sub.remove();
+      clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        const reminders = { ...DEFAULT_REMINDERS, ...saved.reminders };
-        const migrating = !!saved.profile && !saved.programSince;
-        // Workout reminders move from 4 fixed weekdays to Monday–Saturday.
-        if (migrating && reminders.workout.on) applyReminders(reminders).catch(() => {});
-        // Older saves predate these fields; merge so new defaults fill the gaps.
-        setData({
-          ...EMPTY,
-          ...saved,
-          adaptive: { ...ADAPTIVE_EMPTY, ...saved.adaptive },
-          statXp: { ...EMPTY.statXp, ...saved.statXp },
-          reminders,
-          programSince: migrating ? dayKey() : (saved.programSince ?? null),
-        });
-      })
+    (async () => {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      let got = hydrate(parse(raw), dayKey());
+      if (got && raw) {
+        await AsyncStorage.setItem(BACKUP_KEY, raw); // last known good copy
+      } else if (raw) {
+        // The main save is damaged: keep it aside rather than overwrite it, and fall back to the backup.
+        await AsyncStorage.setItem(CORRUPT_KEY, raw);
+        got = hydrate(parse(await AsyncStorage.getItem(BACKUP_KEY)), dayKey());
+        if (got) setRecovered(true);
+      }
+      if (!got) return;
+      // Workout reminders move from 4 fixed weekdays to Monday–Saturday.
+      if (got.migrated && got.data.reminders.workout.on) applyReminders(got.data.reminders).catch(() => {});
+      setData(got.data);
+    })()
       .catch(() => {})
       .finally(() => {
         loaded.current = true;
@@ -199,6 +258,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setReminders = useCallback((reminders: Reminders) => setData((d) => ({ ...d, reminders })), []);
 
+  const exportData = useCallback(
+    () => JSON.stringify({ app: 'arise', version: 1, exportedAt: new Date().toISOString(), data }),
+    [data],
+  );
+
+  const importData = useCallback((text: string) => {
+    const got = hydrate(parse(text.trim()), dayKey());
+    if (!got) return 'That isn’t an ARISE backup. Copy the whole backup text and try again.';
+    setData(got.data);
+    applyReminders(got.data.reminders).catch(() => {});
+    return null;
+  }, []);
+
   const reset = useCallback(() => {
     applyReminders(DEFAULT_REMINDERS).catch(() => {}); // all off: clears scheduled reminders
     setData(EMPTY);
@@ -226,8 +298,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveVerdict,
       reset,
       missedYesterday,
+      exportData,
+      importData,
+      recoveredFromBackup,
     };
-  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, reset]);
+  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, reset, exportData, importData, recoveredFromBackup]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

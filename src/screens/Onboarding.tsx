@@ -1,6 +1,7 @@
 import { Embers, RuneRing } from '../components/art';
 import { useEffect, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Chip, Flourish, Label, Mono, Panel } from '../components/ui';
 import { Equipment, Sex, bmi, nutritionTargets } from '../lib/game';
 import { useStore } from '../lib/store';
@@ -129,6 +130,11 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
         <View style={{ marginTop: space.xl }}>
           <Button title={editing ? 'SAVE' : 'AWAKEN'} onPress={submit} disabled={!valid} />
         </View>
+        {!editing ? (
+          <Pressable onPress={() => router.push('/backup')} style={styles.restore} accessibilityRole="button">
+            <Text style={styles.restoreText}>Restore from a backup</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -160,6 +166,8 @@ function UnitInput({ value, onChange, unit, placeholder, decimal, grow }: { valu
 }
 
 const styles = StyleSheet.create({
+  restore: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  restoreText: { fontSize: 15, fontWeight: '600', color: colors.textDim },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 80 },
   hero: { alignItems: 'center', paddingTop: space.xxl, paddingBottom: space.xxl },
   logo: {

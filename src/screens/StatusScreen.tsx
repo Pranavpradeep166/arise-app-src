@@ -107,6 +107,10 @@ export function StatusScreen() {
           <Text style={[styles.rowV, { color: colors.arcane }]}>Skill Path</Text>
           <Text style={styles.rowK}>Developer INT ›</Text>
         </PressScale>
+        <PressScale onPress={() => router.push('/backup')} accessibilityRole="button" style={styles.row}>
+          <Text style={[styles.rowV, { color: colors.primary }]}>Backup</Text>
+          <Text style={styles.rowK}>Export or restore ›</Text>
+        </PressScale>
         <PressScale onPress={() => router.push('/reminders')} accessibilityRole="button" style={styles.row}>
           <Text style={[styles.rowV, { color: colors.primary }]}>Reminders</Text>
           <Text style={styles.rowK}>{remindersOn(s.reminders)} ›</Text>
