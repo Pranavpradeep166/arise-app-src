@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { Bar, Flourish, Group, NeonPath, Panel, PressScale } from '../components/ui';
+import { Flourish, Group, NeonPath, Panel, PressScale } from '../components/ui';
 import { Feel } from '../lib/adaptive';
 import { parseDay } from '../lib/game';
 import { Quest, QuestKind } from '../lib/quests';
@@ -41,7 +41,7 @@ export function QuestScreen() {
         if (clears) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }
-      setPop({ id: q.id, key: Date.now() });
+      setPop((p) => ({ id: q.id, key: (p?.key ?? 0) + 1 }));
     } else if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }

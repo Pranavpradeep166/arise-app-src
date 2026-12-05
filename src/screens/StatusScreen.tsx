@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Bar, Group, Panel } from '../components/ui';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Emblem } from '../components/art';
+import { Bar, Group, Panel, PressScale } from '../components/ui';
 import { STATS, STAT_LABEL, Stat, bmi, nextRank, rankFor, statValue } from '../lib/game';
 import { Reminders } from '../lib/reminders';
 import { useStore } from '../lib/store';
-import { colors, glow, space, type } from '../lib/theme';
+import { colors, fonts, space, type } from '../lib/theme';
 
 const STAT_COLOR: Record<Stat, string> = {
   STR: colors.danger,
   AGI: colors.success,
-  VIT: colors.primary,
+  VIT: colors.azure,
   DIS: colors.violet,
 };
 
@@ -35,15 +36,9 @@ export function StatusScreen() {
       </Text>
 
       {/* Hero: the rank seal */}
-      <Panel accent={colors.gold} style={{ marginTop: space.lg }}>
+      <Panel title="Rank" accent={colors.gold} style={{ marginTop: space.lg }}>
         <View style={styles.hero}>
-          <View style={styles.sealWrap} accessible accessibilityLabel={`Rank ${rank.rank}`}>
-            <View style={[styles.sealOuter, glow(colors.gold, 0.55)]}>
-              <View style={styles.sealInner}>
-                <Text style={styles.sealLetter}>{rank.rank}</Text>
-              </View>
-            </View>
-          </View>
+          <Emblem size={104} rank={rank.rank} color={colors.gold} />
           <View style={{ flex: 1 }}>
             <Text style={styles.kicker}>Rank {rank.rank}</Text>
             <Text style={styles.rankTitle}>{rank.title}</Text>
@@ -106,14 +101,10 @@ export function StatusScreen() {
       </Group>
 
       <Group inset={16} style={{ marginTop: space.xl }}>
-        <Pressable
-          onPress={() => router.push('/reminders')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceHi }]}
-        >
+        <PressScale onPress={() => router.push('/reminders')} accessibilityRole="button" style={styles.row}>
           <Text style={[styles.rowV, { color: colors.primary }]}>Reminders</Text>
           <Text style={styles.rowK}>{remindersOn(s.reminders)} ›</Text>
-        </Pressable>
+        </PressScale>
       </Group>
     </ScrollView>
   );
@@ -148,29 +139,9 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 140 },
   title: { ...type.display, color: colors.text },
 
-  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  sealWrap: { width: 92, height: 92, alignItems: 'center', justifyContent: 'center' },
-  sealOuter: {
-    width: 64,
-    height: 64,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.gold,
-    padding: 5,
-    transform: [{ rotate: '45deg' }],
-  },
-  sealInner: {
-    flex: 1,
-    borderRadius: 9,
-    backgroundColor: `${colors.gold}1A`,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${colors.gold}80`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealLetter: { fontSize: 32, fontWeight: '800', color: colors.gold, transform: [{ rotate: '-45deg' }] },
-  kicker: { ...type.section, fontWeight: '700', color: colors.gold },
-  rankTitle: { ...type.display, fontSize: 30, color: colors.text, marginTop: 2 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  kicker: { fontFamily: fonts.displayRegular, fontSize: 13, letterSpacing: 1, color: colors.gold },
+  rankTitle: { ...type.display, fontSize: 28, color: colors.text, marginTop: 2 },
   heroSub: { ...type.sub, color: colors.textDim, marginTop: 2 },
   nextRank: { ...type.sub, color: colors.muted, marginTop: space.sm },
 
@@ -179,22 +150,22 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: space.md,
     paddingHorizontal: space.md,
-    borderRadius: 16,
+    borderRadius: 10,
     backgroundColor: colors.slab,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  statValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, color: colors.text, ...type.num },
+  statValue: { fontFamily: fonts.display, fontSize: 24, color: colors.text, ...type.num },
   statLabel: { ...type.sub, fontSize: 12, color: colors.muted, marginTop: 2 },
 
-  section: { ...type.section, fontSize: 15, fontWeight: '700', color: colors.textDim, marginTop: space.xl, marginBottom: space.sm, paddingHorizontal: 4 },
+  section: { fontFamily: fonts.display, fontSize: 16, letterSpacing: 1, color: colors.textDim, marginTop: space.xl, marginBottom: space.sm, paddingHorizontal: 4 },
 
   attr: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: 14, paddingHorizontal: space.lg },
   attrTag: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  attrCode: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  attrCode: { fontFamily: fonts.display, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   attrHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   attrName: { ...type.body, color: colors.text },
-  attrVal: { fontSize: 20, fontWeight: '800', color: colors.text, ...type.num },
+  attrVal: { fontFamily: fonts.display, fontSize: 20, color: colors.text, ...type.num },
   attrHint: { ...type.sub, fontSize: 12, color: colors.muted },
 
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingHorizontal: space.lg },

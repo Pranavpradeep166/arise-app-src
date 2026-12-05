@@ -1,41 +1,77 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { rankFor } from '../lib/game';
-import { colors, fonts, glow } from '../lib/theme';
-import { Label } from './ui';
+import { sfx } from '../lib/sfx';
+import { colors, fonts, space } from '../lib/theme';
+import { RuneRing } from './art';
+import { Flourish, Panel } from './ui';
 
+const RAYS = Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2;
+  const r0 = 70;
+  const r1 = i % 2 ? 105 : 125;
+  return `M${130 + Math.cos(a) * r0},${130 + Math.sin(a) * r0} L${130 + Math.cos(a) * r1},${130 + Math.sin(a) * r1}`;
+}).join(' ');
+
+/** Rare, earned moment: this is where the delight budget goes. Burst, chime and a success haptic together. */
 export function LevelUp({ level, onClose }: { level: number | null; onClose: () => void }) {
-  const scale = useState(() => new Animated.Value(0.6))[0];
-  const fade = useState(() => new Animated.Value(0))[0];
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (level == null) return;
+    sfx.play('levelup');
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    scale.setValue(0.6);
-    fade.setValue(0);
-    Animated.parallel([
-      Animated.spring(scale, { toValue: 1, friction: 5, useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }),
-    ]).start();
-  }, [level, scale, fade]);
+  }, [level]);
 
   if (level == null) return null;
   const rank = rankFor(level);
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Animated.View style={[styles.card, glow(colors.gold, 0.8), { opacity: fade, transform: [{ scale }] }]}>
-          <Label style={{ color: colors.gold }}>[ System Notice ]</Label>
-          <Text style={styles.title}>LEVEL UP</Text>
-          <Text style={styles.level}>{level}</Text>
-          <View style={styles.divider} />
-          <Text style={styles.body}>
-            Rank {rank.rank} · {rank.title}
-          </Text>
-          <Text style={styles.hint}>All stats grow with every quest you clear.</Text>
-          <Label style={{ marginTop: 20 }}>Tap to continue</Label>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={`Level up. You reached level ${level}. Tap to continue.`}>
+        <Animated.View
+          style={{
+            width: '100%',
+            maxWidth: 360,
+            animationName: reduced
+              ? { from: { opacity: 0 }, to: { opacity: 1 } }
+              : { from: { opacity: 0, transform: [{ scale: 0.92 }] }, to: { opacity: 1, transform: [{ scale: 1 }] } },
+            animationDuration: '420ms',
+            animationTimingFunction: 'ease-out',
+          }}
+        >
+          <Panel title="System Notice" accent={colors.gold}>
+            <Text style={styles.title}>Level Up</Text>
+            <View style={styles.burstWrap}>
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  animationName: reduced
+                    ? { from: { opacity: 0.6 }, to: { opacity: 0.6 } }
+                    : { from: { opacity: 0, transform: [{ scale: 0.6 }] }, '40%': { opacity: 1 }, to: { opacity: 0.5, transform: [{ scale: 1.08 }] } },
+                  animationDuration: '900ms',
+                  animationFillMode: 'forwards',
+                  animationTimingFunction: 'ease-out',
+                }}
+              >
+                <Svg width={260} height={260}>
+                  <Path d={RAYS} stroke={colors.gold} strokeWidth={2} strokeLinecap="round" />
+                </Svg>
+              </Animated.View>
+              <RuneRing size={170} color={colors.gold}>
+                <Text style={styles.level}>{level}</Text>
+              </RuneRing>
+            </View>
+            <Flourish color={colors.gold} width={200} />
+            <Text style={styles.body}>
+              Rank {rank.rank}, {rank.title}
+            </Text>
+            <Text style={styles.hint}>Every quest you clear makes your stats grow.</Text>
+            <Text style={styles.tap}>Tap to continue</Text>
+          </Panel>
         </Animated.View>
       </Pressable>
     </Modal>
@@ -43,21 +79,11 @@ export function LevelUp({ level, onClose }: { level: number | null; onClose: () 
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(2,3,8,0.88)', alignItems: 'center', justifyContent: 'center', padding: 32 },
-  card: {
-    width: '100%',
-    maxWidth: 360,
-    alignItems: 'center',
-    paddingVertical: 32,
-    paddingHorizontal: 24,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.gold,
-    backgroundColor: colors.bgRaised,
-  },
-  title: { fontFamily: fonts.mono, color: colors.gold, fontSize: 28, fontWeight: '800', letterSpacing: 8, marginTop: 12 },
-  level: { fontFamily: fonts.mono, color: colors.text, fontSize: 88, fontWeight: '800', lineHeight: 100 },
-  divider: { height: 1, width: '60%', backgroundColor: `${colors.gold}55`, marginVertical: 12 },
-  body: { fontFamily: fonts.mono, color: colors.text, fontSize: 15, letterSpacing: 1 },
-  hint: { color: colors.textDim, fontSize: 13, marginTop: 6, textAlign: 'center' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(4,2,10,0.9)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  title: { fontFamily: fonts.displayHeavy, color: colors.gold, fontSize: 30, letterSpacing: 4, textAlign: 'center', textTransform: 'uppercase' },
+  burstWrap: { height: 260, alignItems: 'center', justifyContent: 'center' },
+  level: { fontFamily: fonts.displayHeavy, color: colors.text, fontSize: 64, textShadowColor: colors.gold, textShadowRadius: 16, textShadowOffset: { width: 0, height: 0 } },
+  body: { fontFamily: fonts.display, color: colors.text, fontSize: 17, letterSpacing: 1, textAlign: 'center', marginTop: space.md },
+  hint: { color: colors.textDim, fontSize: 14, marginTop: 6, textAlign: 'center' },
+  tap: { fontFamily: fonts.displayRegular, color: colors.muted, fontSize: 12, letterSpacing: 1.5, textAlign: 'center', marginTop: space.lg, textTransform: 'uppercase' },
 });

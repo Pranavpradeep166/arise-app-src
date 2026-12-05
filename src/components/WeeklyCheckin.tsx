@@ -4,7 +4,8 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, Tex
 import { Verdict, judge } from '../lib/checkin';
 import { parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
-import { colors, glow, space, type } from '../lib/theme';
+import { colors, fonts, space, type } from '../lib/theme';
+import { Button, Panel } from './ui';
 
 const TONE_COLOR = {
   first: colors.primary,
@@ -52,8 +53,7 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
   return (
     <Modal transparent animationType="fade" visible onRequestClose={verdict ? onClose : later}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
-        <View style={[styles.card, { borderColor: `${accent}AA` }, glow(accent, 0.6)]}>
-          <Text style={[styles.kicker, { color: accent }]}>{verdict ? 'System verdict' : 'Weekly weigh-in'}</Text>
+        <Panel title={verdict ? 'System Verdict' : 'Weekly Weigh-In'} accent={accent} style={styles.card}>
 
           {!verdict ? (
             <>
@@ -77,9 +77,9 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
                 />
                 <Text style={styles.unit}>kg</Text>
               </View>
-              <Pressable onPress={submit} style={[styles.primary, { backgroundColor: colors.primary }]} accessibilityRole="button">
-                <Text style={styles.primaryText}>Submit</Text>
-              </Pressable>
+              <View style={{ marginTop: space.xl }}>
+                <Button title="Submit" onPress={submit} />
+              </View>
               <Pressable onPress={later} style={styles.secondary} accessibilityRole="button">
                 <Text style={styles.secondaryText}>Ask me later</Text>
               </Pressable>
@@ -92,12 +92,12 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
                   {l}
                 </Text>
               ))}
-              <Pressable onPress={onClose} style={[styles.primary, { backgroundColor: accent }]} accessibilityRole="button">
-                <Text style={styles.primaryText}>Understood</Text>
-              </Pressable>
+              <View style={{ marginTop: space.xl }}>
+                <Button title="Understood" onPress={onClose} tone={accent} />
+              </View>
             </>
           )}
-        </View>
+        </Panel>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -105,16 +105,13 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(2,3,8,0.9)', justifyContent: 'center', padding: space.xl },
-  card: { borderRadius: 18, borderWidth: 1, backgroundColor: colors.bgRaised, padding: space.xl, maxWidth: 420, width: '100%', alignSelf: 'center' },
-  kicker: { ...type.section, fontWeight: '700' },
-  title: { ...type.display, fontSize: 28, color: colors.text, marginTop: space.sm },
+  card: { maxWidth: 420, width: '100%', alignSelf: 'center' },
+  title: { ...type.display, fontSize: 26, color: colors.text },
   body: { ...type.sub, fontSize: 15, lineHeight: 21, color: colors.textDim, marginTop: space.md },
   stat: { color: colors.text, fontWeight: '600', ...type.num },
   inputRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginTop: space.xl },
-  input: { flex: 1, minWidth: 0, fontSize: 40, fontWeight: '800', color: colors.text, borderBottomWidth: 1, borderBottomColor: colors.borderHi, paddingVertical: 4, ...type.num },
+  input: { flex: 1, minWidth: 0, fontSize: 40, fontFamily: fonts.display, color: colors.text, borderBottomWidth: 1, borderBottomColor: colors.borderHi, paddingVertical: 4, ...type.num },
   unit: { fontSize: 20, fontWeight: '700', color: colors.muted },
-  primary: { marginTop: space.xl, minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontSize: 17, fontWeight: '700', color: colors.bg },
-  secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
-  secondaryText: { fontSize: 15, fontWeight: '600', color: colors.muted },
+  secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  secondaryText: { fontSize: 15, fontWeight: '600', color: colors.textDim },
 });
