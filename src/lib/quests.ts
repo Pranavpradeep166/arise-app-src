@@ -1,6 +1,7 @@
 // Daily quest generator — a V-taper focused lean-bulk program.
 // Rule-based for v1; later the AI "System" will personalise these.
 
+import { Mode, Prescription, TrainingSlot, adaptExercise } from './adaptive';
 import { Equipment, Profile, Stat, nutritionTargets, parseDay } from './game';
 
 export type QuestKind = 'training' | 'nutrition' | 'recovery' | 'penalty';
@@ -13,12 +14,16 @@ export type Quest = {
   stat: Stat;
   xp: number;
   focus?: string; // muscle focus label, e.g. "Lats"
+  cue?: string; // adaptive coaching cue, e.g. "+1 rep over last time"
 };
 
 export type DayPlan = {
   dayName: string; // "Upper A — Width"
   subtitle: string;
   isTraining: boolean;
+  slot: TrainingSlot | null;
+  mode: Mode;
+  note: string; // why the System changed today's plan ('' if it didn't)
   quests: Quest[];
 };
 
@@ -100,12 +105,34 @@ const WEEK: Record<number, { key: keyof (typeof PROGRAM)['gym'] | 'recovery' | '
   0: { key: 'rest', name: 'Rest Day', sub: 'Eat, sleep, grow' },
 };
 
+/** Which workout falls on a day, or null for recovery / rest days. */
+export function slotOf(key: string): TrainingSlot | null {
+  const k = WEEK[parseDay(key).getDay()].key;
+  return k === 'recovery' || k === 'rest' ? null : k;
+}
+
+/** Weekdays with a workout, for reminders. jsDay: 0 = Sunday. */
+export const trainingDays = () =>
+  Object.entries(WEEK)
+    .filter(([, v]) => v.key !== 'recovery' && v.key !== 'rest')
+    .map(([d, v]) => ({ jsDay: Number(d), name: v.name }));
+
+export const trainingCount = (equipment: Equipment, slot: TrainingSlot) => PROGRAM[equipment][slot].length;
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-export function planForDay(profile: Profile, key: string, missedYesterday: boolean): DayPlan {
+export function planForDay(
+  profile: Profile,
+  key: string,
+  missedYesterday: boolean,
+  adapt: { prescription?: Prescription; kcalAdjust?: number } = {},
+): DayPlan {
   const date = parseDay(key);
   const slot = WEEK[date.getDay()];
-  const t = nutritionTargets(profile);
+  const kcalAdjust = adapt.kcalAdjust ?? 0;
+  const t = nutritionTargets(profile, kcalAdjust);
+  const rx = adapt.prescription ?? { mode: 'base' as Mode, why: '' };
+  const isTraining = slot.key !== 'recovery' && slot.key !== 'rest';
   const quests: Quest[] = [];
 
   if (slot.key === 'recovery') {
@@ -117,14 +144,21 @@ export function planForDay(profile: Profile, key: string, missedYesterday: boole
   } else if (slot.key === 'rest') {
     quests.push({ id: 'walk', kind: 'recovery', title: 'Light Walk', detail: '20 min outside', stat: 'AGI', xp: 15 });
   } else {
-    PROGRAM[profile.equipment][slot.key].forEach(([title, detail, focus]) =>
-      quests.push({ id: `ex-${slug(title)}`, kind: 'training', title, detail, focus, stat: 'STR', xp: 15 }),
-    );
+    PROGRAM[profile.equipment][slot.key].forEach(([title, base, focus]) => {
+      const { detail, cue } = adaptExercise(base, rx.mode, profile.equipment === 'home');
+      quests.push({ id: `ex-${slug(title)}`, kind: 'training', title, detail, focus, cue, stat: 'STR', xp: 15 });
+    });
   }
 
   quests.push(
     { id: 'protein', kind: 'nutrition', title: `Protein ${t.proteinG} g`, detail: 'Spread over 4 meals · eggs, chicken, paneer, whey, dal', stat: 'DIS', xp: 25 },
-    { id: 'calories', kind: 'nutrition', title: `Eat ${t.calories.toLocaleString()} kcal`, detail: `Lean-bulk surplus (maintenance ≈ ${t.maintenance.toLocaleString()})`, stat: 'DIS', xp: 25 },
+    { id: 'calories', kind: 'nutrition', title: `Eat ${t.calories.toLocaleString()} kcal`, detail:
+        kcalAdjust === 0
+          ? `Lean-bulk surplus (maintenance ≈ ${t.maintenance.toLocaleString()})`
+          : `Adjusted ${kcalAdjust > 0 ? '+' : ''}${kcalAdjust} kcal from your weight trend`,
+      stat: 'DIS',
+      xp: 25,
+    },
     { id: 'water', kind: 'nutrition', title: `Water ${t.waterL} L`, detail: 'Keep a bottle on you', stat: 'VIT', xp: 10 },
     { id: 'sleep', kind: 'recovery', title: 'Sleep 8 hours', detail: 'Muscle is built while you sleep', stat: 'VIT', xp: 20 },
   );
@@ -143,7 +177,10 @@ export function planForDay(profile: Profile, key: string, missedYesterday: boole
   return {
     dayName: slot.name,
     subtitle: slot.sub,
-    isTraining: slot.key !== 'recovery' && slot.key !== 'rest',
+    isTraining,
+    slot: isTraining ? (slot.key as TrainingSlot) : null,
+    mode: isTraining ? rx.mode : 'base',
+    note: isTraining ? rx.why : '',
     quests,
   };
 }

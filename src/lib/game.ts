@@ -54,13 +54,13 @@ export const statValue = (statXp: number) => 10 + Math.floor(statXp / 40);
 
 export const bmi = (p: Pick<Profile, 'heightCm' | 'weightKg'>) => p.weightKg / (p.heightCm / 100) ** 2;
 
-export function nutritionTargets(p: Profile) {
+export function nutritionTargets(p: Profile, kcalAdjust = 0) {
   // Mifflin-St Jeor BMR, moderate activity (lifting 4x/week), lean-bulk surplus.
   const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'male' ? 5 : -161);
   const maintenance = bmr * 1.55;
   const surplus = bmi(p) < 18.5 ? 450 : 300; // underweight → slightly bigger surplus
   return {
-    calories: Math.round((maintenance + surplus) / 50) * 50,
+    calories: Math.round((maintenance + surplus) / 50) * 50 + kcalAdjust,
     maintenance: Math.round(maintenance / 50) * 50,
     proteinG: Math.round(p.weightKg * 2.0),
     waterL: Math.round(p.weightKg * 0.04 * 10) / 10,

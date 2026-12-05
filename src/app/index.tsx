@@ -45,7 +45,7 @@ export default function Home() {
       <View style={{ flex: 1 }}>
         {tab === 'quest' && <QuestScreen />}
         {tab === 'status' && <StatusScreen />}
-        {tab === 'body' && <BodyScreen onEditProfile={() => router.push('/profile')} />}
+        {tab === 'body' && <BodyScreen onEditProfile={() => router.push('/profile')} onReminders={() => router.push('/reminders')} />}
       </View>
 
       <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>

@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bar, Group, Panel } from '../components/ui';
 import { parseDay, rankFor } from '../lib/game';
+import { Feel } from '../lib/adaptive';
 import { Quest, QuestKind } from '../lib/quests';
 import { DAY_CLEAR_BONUS, useStore, useTodayPlan } from '../lib/store';
 import { colors, glow, space, type } from '../lib/theme';
@@ -84,6 +85,12 @@ export function QuestScreen() {
           })}
         </View>
 
+        {plan.note ? (
+          <View style={[styles.note, { borderColor: plan.mode === 'deload' || plan.mode === 'comeback' ? `${colors.gold}55` : colors.hairline }]}>
+            <Text style={styles.noteText}>{plan.note}</Text>
+          </View>
+        ) : null}
+
         <Text style={[styles.bonus, cleared && { color: colors.gold }]}>
           {cleared ? `+${DAY_CLEAR_BONUS} XP bonus earned` : `Clear every quest for +${DAY_CLEAR_BONUS} XP`}
         </Text>
@@ -107,6 +114,7 @@ export function QuestScreen() {
                 <QuestRow key={q.id} quest={q} done={done.has(q.id)} accent={accent} onPress={() => toggle(q)} />
               ))}
             </Group>
+            {kind === 'training' && left === 0 ? <RateSession feel={s.adaptive.feel[s.today]} onRate={s.rateSession} /> : null}
           </View>
         );
       })}
@@ -129,6 +137,7 @@ function QuestRow({ quest, done, accent, onPress }: { quest: Quest; done: boolea
         <Text style={[styles.rowTitle, done && styles.rowTitleDone]}>{quest.title}</Text>
         <Text style={styles.rowDetail}>{quest.detail}</Text>
         {quest.focus ? <Text style={[styles.focus, { color: accent }]}>{quest.focus}</Text> : null}
+        {quest.cue && !done ? <Text style={styles.cue}>{quest.cue}</Text> : null}
       </View>
       <View style={styles.reward}>
         <Text style={[styles.rowXp, { color: done ? accent : colors.text }]}>+{quest.xp}</Text>
@@ -138,7 +147,60 @@ function QuestRow({ quest, done, accent, onPress }: { quest: Quest; done: boolea
   );
 }
 
+const FEELS: { key: Feel; label: string; hint: string }[] = [
+  { key: 'easy', label: 'Easy', hint: 'Had 4+ reps left' },
+  { key: 'right', label: 'Just right', hint: '1–3 reps left' },
+  { key: 'hard', label: 'Too hard', hint: 'Failed or ground out reps' },
+];
+
+const AFTER: Record<Feel, string> = {
+  easy: 'Next time this workout gets heavier.',
+  right: 'Next time, aim for one more rep.',
+  hard: 'Next time you repeat these weights. Two hard sessions in a row start a deload week.',
+};
+
+/** Shown once every training quest is ticked: how hard was it? Drives next session's load. */
+function RateSession({ feel, onRate }: { feel?: Feel; onRate: (f: Feel) => void }) {
+  return (
+    <View style={styles.rate}>
+      <Text style={styles.rateTitle}>How did this session feel?</Text>
+      <View style={styles.rateRow} accessibilityRole="radiogroup">
+        {FEELS.map((f) => {
+          const on = feel === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => {
+                if (Platform.OS !== 'web') Haptics.selectionAsync();
+                onRate(f.key);
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityHint={f.hint}
+              style={[styles.rateBtn, on && { borderColor: colors.primary, backgroundColor: `${colors.primary}1F` }]}
+            >
+              <Text style={[styles.rateLabel, on && { color: colors.primary }]}>{f.label}</Text>
+              <Text style={styles.rateHint}>{f.hint}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.rateAfter}>{feel ? AFTER[feel] : 'Your answer sets the load for next time.'}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  note: { marginTop: space.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 10, paddingHorizontal: space.md, backgroundColor: colors.slab },
+  noteText: { ...type.sub, color: colors.textDim },
+  cue: { fontSize: 12, fontWeight: '600', color: colors.gold, marginTop: 4 },
+  rate: { marginTop: space.md, padding: space.lg, borderRadius: 16, backgroundColor: colors.slab, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  rateTitle: { ...type.body, color: colors.text },
+  rateRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  rateBtn: { flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: space.sm, justifyContent: 'center' },
+  rateLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+  rateHint: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  rateAfter: { ...type.sub, color: colors.muted, marginTop: space.md },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 140 },
 
   header: { flexDirection: 'row', alignItems: 'center' },

@@ -1,6 +1,8 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bar, Group, Panel } from '../components/ui';
 import { STATS, STAT_LABEL, Stat, bmi, nextRank, rankFor, statValue } from '../lib/game';
+import { Reminders } from '../lib/reminders';
 import { useStore } from '../lib/store';
 import { colors, glow, space, type } from '../lib/theme';
 
@@ -102,8 +104,24 @@ export function StatusScreen() {
         <Row k="Weight" v={`${s.profile.weightKg} kg`} />
         <Row k="BMI" v={bmi(s.profile).toFixed(1)} />
       </Group>
+
+      <Group inset={16} style={{ marginTop: space.xl }}>
+        <Pressable
+          onPress={() => router.push('/reminders')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceHi }]}
+        >
+          <Text style={[styles.rowV, { color: colors.primary }]}>Reminders</Text>
+          <Text style={styles.rowK}>{remindersOn(s.reminders)} ›</Text>
+        </Pressable>
+      </Group>
     </ScrollView>
   );
+}
+
+function remindersOn(r: Reminders) {
+  const n = [r.workout, r.meals, r.sleep, r.weighIn].filter((x) => x.on).length;
+  return n ? `${n} on` : 'Off';
 }
 
 function Stat2({ value, label }: { value: string; label: string }) {

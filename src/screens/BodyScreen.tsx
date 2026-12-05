@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Label, Mono, Panel } from '../components/ui';
+import { weeklyTrend } from '../lib/adaptive';
 import { nutritionTargets, parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
 import { colors, fonts, radius, space } from '../lib/theme';
 
-export function BodyScreen({ onEditProfile }: { onEditProfile: () => void }) {
+export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () => void; onReminders: () => void }) {
   const s = useStore();
   const [input, setInput] = useState('');
   if (!s.profile) return null;
 
-  const t = nutritionTargets(s.profile);
+  const t = nutritionTargets(s.profile, s.adaptive.kcalAdjust);
+  const trend = weeklyTrend(s.weights, s.today);
   const start = s.weights[0]?.kg ?? s.profile.weightKg;
   const current = s.weights[s.weights.length - 1]?.kg ?? s.profile.weightKg;
   const delta = current - start;
@@ -106,12 +108,17 @@ export function BodyScreen({ onEditProfile }: { onEditProfile: () => void }) {
           <Tile label="Maintenance" value={t.maintenance.toLocaleString()} unit="kcal" color={colors.muted} />
         </View>
         <Text style={styles.note}>
-          Skinny-fat fix: eat in a small surplus, lift heavy 4×/week, and keep protein high. You will add muscle faster than fat. If you gain
-          more than the target pace for 2 weeks, cut 150 kcal.
+          {trend == null
+            ? 'Log your weight a few times over 10+ days and the System will tune your calories to your real trend.'
+            : `Your trend: ${trend >= 0 ? '+' : ''}${trend.toFixed(2)} kg per week (target +${t.weeklyGainKg[0]}–${t.weeklyGainKg[1]}).`}
+          {s.adaptive.kcalAdjust
+            ? ` Calories adjusted ${s.adaptive.kcalAdjust > 0 ? '+' : ''}${s.adaptive.kcalAdjust} kcal from your trend.`
+            : ' The System checks every 2 weeks and moves calories by 150 kcal if you drift off pace.'}
         </Text>
       </Panel>
 
       <View style={{ marginTop: space.xl, gap: space.md }}>
+        <Button title="REMINDERS" onPress={onReminders} tone={colors.primary} />
         <Button title="EDIT PROFILE" onPress={onEditProfile} tone={colors.textDim} />
         <Button title="RESET PROGRESS" onPress={confirmReset} tone={colors.danger} />
       </View>

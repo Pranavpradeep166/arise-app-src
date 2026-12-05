@@ -2,7 +2,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
-import { Quest, planForDay } from './quests';
+import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
+import { Quest, planForDay, slotOf, trainingCount } from './quests';
+import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
 
 const STORAGE_KEY = 'arise:v1';
 export const DAY_CLEAR_BONUS = 50;
@@ -14,6 +16,8 @@ type Data = {
   done: Record<string, string[]>; // dayKey -> completed quest ids
   cleared: string[]; // dayKeys where every quest was completed
   weights: { date: string; kg: number }[];
+  adaptive: AdaptiveData;
+  reminders: Reminders;
 };
 
 const EMPTY: Data = {
@@ -23,6 +27,8 @@ const EMPTY: Data = {
   done: {},
   cleared: [],
   weights: [],
+  adaptive: ADAPTIVE_EMPTY,
+  reminders: DEFAULT_REMINDERS,
 };
 
 type Store = Data & {
@@ -35,11 +41,26 @@ type Store = Data & {
   saveProfile: (p: Omit<Profile, 'startDate'>) => void;
   toggleQuest: (q: Quest, allQuests: Quest[]) => void;
   logWeight: (kg: number) => void;
+  rateSession: (feel: Feel) => void;
+  setReminders: (r: Reminders) => void;
   reset: () => void;
   missedYesterday: boolean;
 };
 
 const Ctx = createContext<Store | null>(null);
+
+/** Everything the adaptive rules need to read from saved data. */
+export function historyOf(d: Data, today: string) {
+  const equipment = d.profile?.equipment ?? 'gym';
+  return {
+    today,
+    startDate: d.profile?.startDate ?? today,
+    done: d.done,
+    adaptive: d.adaptive,
+    slotOf,
+    trainingCount: (slot: Parameters<typeof trainingCount>[1]) => trainingCount(equipment, slot),
+  };
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(EMPTY);
@@ -50,7 +71,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => raw && setData({ ...EMPTY, ...JSON.parse(raw) }))
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        // Older saves predate these fields; merge so new defaults fill the gaps.
+        setData({
+          ...EMPTY,
+          ...saved,
+          adaptive: { ...ADAPTIVE_EMPTY, ...saved.adaptive },
+          reminders: { ...DEFAULT_REMINDERS, ...saved.reminders },
+        });
+      })
       .catch(() => {})
       .finally(() => {
         loaded.current = true;
@@ -107,11 +138,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => {
       const date = dayKey();
       const weights = [...d.weights.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date));
-      return { ...d, weights, profile: d.profile ? { ...d.profile, weightKg: kg } : d.profile };
+      const kcal = calorieCheck(weights, d.adaptive, date);
+      return {
+        ...d,
+        weights,
+        profile: d.profile ? { ...d.profile, weightKg: kg } : d.profile,
+        adaptive: kcal ? { ...d.adaptive, ...kcal } : d.adaptive,
+      };
     });
   }, []);
 
-  const reset = useCallback(() => setData(EMPTY), []);
+  const rateSession = useCallback(
+    (feel: Feel) => {
+      setData((d) => {
+        const h = historyOf(d, today);
+        const { deloadUntil } = afterRating(h, today, feel);
+        return { ...d, adaptive: { ...d.adaptive, feel: { ...d.adaptive.feel, [today]: feel }, deloadUntil } };
+      });
+    },
+    [today],
+  );
+
+  const setReminders = useCallback((reminders: Reminders) => setData((d) => ({ ...d, reminders })), []);
+
+  const reset = useCallback(() => {
+    applyReminders(DEFAULT_REMINDERS).catch(() => {}); // all off: clears scheduled reminders
+    setData(EMPTY);
+  }, []);
 
   const value = useMemo<Store>(() => {
     const clearedSet = new Set(data.cleared);
@@ -128,10 +181,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveProfile,
       toggleQuest,
       logWeight,
+      rateSession,
+      setReminders,
       reset,
       missedYesterday,
     };
-  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, reset]);
+  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, reset]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -144,10 +199,15 @@ export function useStore() {
 
 export function useTodayPlan() {
   const s = useStore();
-  return useMemo(
-    () => (s.profile ? planForDay(s.profile, s.today, s.missedYesterday) : null),
-    [s.profile, s.today, s.missedYesterday],
-  );
+  const { profile, today, missedYesterday, done, adaptive } = s;
+  return useMemo(() => {
+    if (!profile) return null;
+    const slot = slotOf(today);
+    // Judge today's prescription only from earlier days, so ticking quests today doesn't change it.
+    const h = historyOf({ ...EMPTY, profile, done, adaptive }, today);
+    const prescription = slot ? prescriptionFor(h, slot) : undefined;
+    return planForDay(profile, today, missedYesterday, { prescription, kcalAdjust: adaptive.kcalAdjust });
+  }, [profile, today, missedYesterday, done, adaptive]);
 }
 
 export { STATS };
