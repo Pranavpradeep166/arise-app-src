@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Verdict, judge } from '../lib/checkin';
-import { parseDay } from '../lib/game';
+import { nutritionTargets, parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
 import { Button, Panel } from './ui';
@@ -27,7 +27,8 @@ export function WeeklyCheckin({ onClose, onSubmitted }: { onClose: () => void; o
     if (!kg || kg < 30 || kg > 250) return;
     const weights = [...s.weights.filter((w) => w.date !== s.today), { date: s.today, kg }].sort((a, b) => a.date.localeCompare(b.date));
     // Judge with the same data logWeight uses, so the stated calorie change matches what gets applied.
-    const v = judge(weights, s.adaptive, s.today, Math.floor(parseDay(s.today).getTime() / 604_800_000));
+    const pace = s.profile ? nutritionTargets({ ...s.profile, weightKg: kg }).pacePct : undefined;
+    const v = judge(weights, s.adaptive, s.today, Math.floor(parseDay(s.today).getTime() / 604_800_000), pace);
     onSubmitted();
     s.logWeight(kg);
     s.saveVerdict({ date: s.today, tone: v.tone, headline: v.headline, lines: v.lines });

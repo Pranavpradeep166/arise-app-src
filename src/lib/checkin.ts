@@ -43,7 +43,7 @@ const BANK: Record<VerdictTone, { headline: string[]; body: string[] }> = {
   slow: {
     headline: ['Insufficient growth.', 'The scale did not move enough.', 'Warning: stalling.'],
     body: [
-      'You cannot build a V-taper on an empty plate. Eat every meal the System assigns.',
+      'You cannot build muscle on an empty plate. Eat every meal the System assigns.',
       'Training without fuel is wasted effort. The surplus is not optional.',
       'Your lifts are writing cheques your kitchen is not cashing. Eat.',
     ],
@@ -61,7 +61,42 @@ const BANK: Record<VerdictTone, { headline: string[]; body: string[] }> = {
     body: [
       'Weight is climbing faster than muscle can grow. The rest is fat. Tighten up.',
       'A bulk is not a licence to eat everything. Stay on the targets, not above them.',
-      'Slow down. The waist matters as much as the shoulders for a V-taper.',
+      'Slow down. A lean frame is built slowly, not stuffed.',
+    ],
+  },
+};
+
+/** The same verdicts for a fat-loss or recomp goal: "slow" is a stall, "losing" is gaining weight. */
+const CUT_BANK: Record<VerdictTone, { headline: string[]; body: string[] }> = {
+  first: BANK.first,
+  onPace: {
+    headline: ['Progress confirmed.', 'The System approves.', 'On course.'],
+    body: [
+      'Fat is coming off at a pace your muscle can survive. Do not change a thing.',
+      'Steady and clean. Keep lifting heavy and keep your protein high.',
+      'Exactly the pace the System asked for. Hold the line.',
+    ],
+  },
+  slow: {
+    headline: ['The scale is not moving.', 'Fat loss stalled.', 'Warning: stalling.'],
+    body: [
+      'Hold the calorie target exactly for a week. Weekend extras add up fast.',
+      'Count everything: oil, drinks, snacks. The System cannot fix what it cannot see.',
+      'Hit your step count every day. Movement is the quiet half of a cut.',
+    ],
+  },
+  losing: {
+    headline: ['Weight gained.', 'Wrong direction.', 'Regression detected.'],
+    body: [
+      'You are eating above the target. Log every meal this week and stay on it.',
+      'The System set a deficit. Right now you are not in one. Fix it this week.',
+    ],
+  },
+  fast: {
+    headline: ['Too fast.', 'Losing beyond the limit.', 'Excess loss detected.'],
+    body: [
+      'Dropping this fast costs muscle. Eat the full target and keep lifting heavy.',
+      'A crash cut burns strength along with fat. Slow down and eat your calories.',
     ],
   },
 };
@@ -70,10 +105,18 @@ const BANK: Record<VerdictTone, { headline: string[]; body: string[] }> = {
  * Judge this week's weigh-in. `weights` must already include the new reading.
  * `seed` varies which lines are used, so the System doesn't repeat itself every week.
  */
-export function judge(weights: Weight[], adaptive: AdaptiveData, today: string, seed: number): Verdict {
+export function judge(
+  weights: Weight[],
+  adaptive: AdaptiveData,
+  today: string,
+  seed: number,
+  pacePct: readonly [number, number] = [0.25, 0.5],
+): Verdict {
+  const [lo, hi] = pacePct;
+  const cutting = hi <= 0;
   const latest = weights[weights.length - 1];
   const prior = [...weights].reverse().find((w) => w.date <= addDays(today, -5));
-  const kcal = calorieCheck(weights, adaptive, today);
+  const kcal = calorieCheck(weights, adaptive, today, pacePct);
   const lines: string[] = [];
 
   let tone: VerdictTone = 'first';
@@ -83,7 +126,9 @@ export function judge(weights: Weight[], adaptive: AdaptiveData, today: string, 
     const days = (parseDay(latest.date).getTime() - parseDay(prior.date).getTime()) / 86_400_000;
     const perWeek = trend ?? ((latest.kg - prior.kg) / days) * 7;
     const pct = (perWeek / latest.kg) * 100;
-    tone = pct < 0 ? 'losing' : pct < 0.25 ? 'slow' : pct > 0.5 ? 'fast' : 'onPace';
+    tone = cutting
+      ? pct > Math.max(hi, 0) + 0.1 ? 'losing' : pct > hi ? 'slow' : pct < lo ? 'fast' : 'onPace'
+      : pct < Math.min(0, lo) ? 'losing' : pct < lo ? 'slow' : pct > hi ? 'fast' : 'onPace';
     const delta = latest.kg - prior.kg;
     lines.push(
       `${delta >= 0 ? '+' : ''}${delta.toFixed(1)} kg since ${parseDay(prior.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}. ` +
@@ -91,7 +136,7 @@ export function judge(weights: Weight[], adaptive: AdaptiveData, today: string, 
     );
   }
 
-  const bank = BANK[tone];
+  const bank = (cutting ? CUT_BANK : BANK)[tone];
   lines.push(pick(bank.body, seed));
 
   // A skipped weigh-in last week gets called out.

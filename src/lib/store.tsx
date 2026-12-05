@@ -2,13 +2,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
+import { PROFILE_DEFAULTS, Profile, STATS, Stat, addDays, dayKey, levelFromXp, nutritionTargets, parseDay, streak } from './game';
 import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
-import { DayPlan, Quest, isTrainingDay, required, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
+import { DayPlan, Quest, required, planForDay, projectedSlot, scheduleOf, slotOf, trainingCount } from './quests';
 import { mindQuests } from './skills';
 import { weekStart } from './checkin';
 import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
+import { syncPush } from './webpush';
 
 const STORAGE_KEY = 'arise:v1';
 /** Copy of the save as it was when the app last opened cleanly: a fallback if the main save is ever damaged. */
@@ -95,6 +96,8 @@ export function hydrate(raw: unknown, today: string): { data: Data; migrated: bo
     data: {
       ...EMPTY,
       ...saved,
+      // Profiles from before goals existed keep the plan they had: 6-day lean bulk, V-taper + glutes.
+      profile: saved.profile ? { ...PROFILE_DEFAULTS, ...saved.profile } : null,
       done: saved.done ?? {},
       cleared: Array.isArray(saved.cleared) ? saved.cleared : [],
       weights: Array.isArray(saved.weights) ? saved.weights : [],
@@ -124,14 +127,16 @@ export function sinceOf(d: Pick<Data, 'profile' | 'programSince'>, today: string
 /** Everything the adaptive rules need to read from saved data. */
 export function historyOf(d: Data, today: string) {
   const equipment = d.profile?.equipment ?? 'gym';
+  const focus = d.profile?.focus ?? PROFILE_DEFAULTS.focus;
+  const sched = scheduleOf(d.profile);
   const startDate = sinceOf(d, today);
   return {
     today,
     startDate,
     done: d.done,
     adaptive: d.adaptive,
-    slotOf: (k: string) => slotOf(k, d.done, startDate),
-    trainingCount: (slot: Parameters<typeof trainingCount>[1]) => trainingCount(equipment, slot),
+    slotOf: (k: string) => slotOf(k, d.done, startDate, sched),
+    trainingCount: (slot: Parameters<typeof trainingCount>[1]) => trainingCount(equipment, slot, focus),
   };
 }
 
@@ -169,7 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       if (!got) return;
       // Workout reminders move from 4 fixed weekdays to Monday–Saturday.
-      if (got.migrated && got.data.reminders.workout.on) applyReminders(got.data.reminders).catch(() => {});
+      if (got.migrated && got.data.reminders.workout.on) applyReminders(got.data.reminders, scheduleOf(got.data.profile).weekdays).catch(() => {});
       setData(got.data);
     })()
       .catch(() => {})
@@ -184,12 +189,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [data]);
 
   const saveProfile = useCallback((p: Omit<Profile, 'startDate'>) => {
-    setData((d) => ({
-      ...d,
-      profile: { ...p, startDate: d.profile?.startDate ?? dayKey() },
-      programSince: d.programSince ?? dayKey(),
-      weights: d.weights.length ? d.weights : [{ date: dayKey(), kg: p.weightKg }],
-    }));
+    setData((d) => {
+      const old = d.profile;
+      // A new number of days is a new split, so its queue starts over today.
+      const newSplit = !!old && old.days !== p.days;
+      // Calorie nudges were tuned to the old goal's pace; start the new goal from its own formula.
+      const newGoal = !!old && old.goal !== p.goal;
+      if (newSplit) {
+        const weekdays = scheduleOf(p).weekdays;
+        applyReminders(d.reminders, weekdays).catch(() => {});
+        syncPush(d.reminders, weekdays).catch(() => {});
+      }
+      return {
+        ...d,
+        profile: { ...p, startDate: old?.startDate ?? dayKey() },
+        programSince: newSplit ? dayKey() : (d.programSince ?? dayKey()),
+        adaptive: newGoal ? { ...d.adaptive, kcalAdjust: 0, kcalAdjustedOn: null } : newSplit ? { ...d.adaptive, deloadUntil: null } : d.adaptive,
+        weights: d.weights.length ? d.weights : [{ date: dayKey(), kg: p.weightKg }],
+      };
+    });
   }, []);
 
   const toggleQuest = useCallback(
@@ -229,7 +247,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => {
       const date = dayKey();
       const weights = [...d.weights.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date));
-      const kcal = calorieCheck(weights, d.adaptive, date);
+      const kcal = d.profile ? calorieCheck(weights, d.adaptive, date, nutritionTargets({ ...d.profile, weightKg: kg }).pacePct) : null;
       return {
         ...d,
         weights,
@@ -267,7 +285,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const got = hydrate(parse(text.trim()), dayKey());
     if (!got) return 'That isn’t an ARISE backup. Copy the whole backup text and try again.';
     setData(got.data);
-    applyReminders(got.data.reminders).catch(() => {});
+    applyReminders(got.data.reminders, scheduleOf(got.data.profile).weekdays).catch(() => {});
     return null;
   }, []);
 
@@ -319,10 +337,10 @@ export function useTodayPlan() {
   return useMemo(() => {
     if (!profile) return null;
     const d = { ...EMPTY, profile, done, adaptive, programSince };
-    const slot = slotOf(today, done, sinceOf(d, today));
+    const slot = slotOf(today, done, sinceOf(d, today), scheduleOf(profile));
     // Judge today's prescription only from earlier days, so ticking quests today doesn't change it.
     const prescription = slot ? prescriptionFor(historyOf(d, today), slot) : undefined;
-    const mind = mindQuests(done, today, !isTrainingDay(today));
+    const mind = mindQuests(done, today, parseDay(today).getDay() === 0); // Sunday: milestone build
     return planForDay(profile, today, missedYesterday, { slot, prescription, kcalAdjust: adaptive.kcalAdjust, mind });
   }, [profile, today, missedYesterday, done, adaptive, programSince]);
 }
@@ -349,7 +367,7 @@ export function useWeekPlan() {
     const planFor = (k: string): DayPlan => {
       if (k === today) return todayPlan;
       // Past days show the workout they held; future days assume you train every day until then.
-      const slot = projectedSlot(k, today, done, since);
+      const slot = projectedSlot(k, today, done, since, scheduleOf(profile));
       let prescription = slot && k > today ? prescriptionFor(historyOf(d, k), slot) : undefined;
       // Days between now and then haven't happened yet, so don't forecast a comeback for them.
       if (prescription?.mode === 'comeback') prescription = undefined;

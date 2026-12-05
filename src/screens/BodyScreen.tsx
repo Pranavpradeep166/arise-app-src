@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Label, Mono, Panel } from '../components/ui';
 import { weeklyTrend } from '../lib/adaptive';
-import { nutritionTargets, parseDay } from '../lib/game';
+import { formatPace, nutritionTargets, parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
 import { colors, fonts, radius, space, type } from '../lib/theme';
 
@@ -87,7 +87,7 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
           </Pressable>
         </View>
         <Text style={styles.note}>
-          Weigh in the morning, after the toilet, before food. Target pace: +{t.weeklyGainKg[0]}–{t.weeklyGainKg[1]} kg per week.
+          Weigh in the morning, after the toilet, before food. Target pace: {formatPace(t.paceKg)} per week.
         </Text>
 
         {recent.length ? (
@@ -123,7 +123,7 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
         <Text style={styles.note}>
           {trend == null
             ? 'Log your weight a few times over 10+ days and the System will tune your calories to your real trend.'
-            : `Your trend: ${trend >= 0 ? '+' : ''}${trend.toFixed(2)} kg per week (target +${t.weeklyGainKg[0]}–${t.weeklyGainKg[1]}).`}
+            : `Your trend: ${trend >= 0 ? '+' : ''}${trend.toFixed(2)} kg per week (target ${formatPace(t.paceKg)}).`}
           {s.adaptive.kcalAdjust
             ? ` Calories adjusted ${s.adaptive.kcalAdjust > 0 ? '+' : ''}${s.adaptive.kcalAdjust} kcal from your trend.`
             : ' The System checks every 2 weeks and moves calories by 150 kcal if you drift off pace.'}

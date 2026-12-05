@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Emblem } from '../components/art';
 import { Bar, Group, Panel, PressScale } from '../components/ui';
-import { STATS, STAT_LABEL, Stat, bmi, nextRank, rankFor, statValue } from '../lib/game';
+import { FOCUS_INFO, GOAL_INFO, STATS, STAT_LABEL, Stat, bmi, classFor, nextRank, rankFor, statValue } from '../lib/game';
 import { Reminders } from '../lib/reminders';
 import { useStore } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
@@ -95,8 +95,10 @@ export function StatusScreen() {
         Profile
       </Text>
       <Group inset={16}>
-        <Row k="Class" v="V-Taper Builder" />
-        <Row k="Goal" v="Lean bulk" />
+        <Row k="Class" v={classFor(s.profile)} />
+        <Row k="Goal" v={GOAL_INFO[s.profile.goal].label} />
+        <Row k="Focus" v={FOCUS_INFO[s.profile.focus].label} />
+        <Row k="Training" v={`${s.profile.days} days · ${s.profile.equipment === 'gym' ? 'Gym' : 'Home'}`} />
         <Row k="Height" v={`${s.profile.heightCm} cm`} />
         <Row k="Weight" v={`${s.profile.weightKg} kg`} />
         <Row k="BMI" v={bmi(s.profile).toFixed(1)} />

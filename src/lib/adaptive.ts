@@ -1,7 +1,7 @@
 // The adaptive "System": on-device rules that change the plan from what you log.
 //
 // Evidence behind the rules (kept deliberately conservative):
-// - Lean-bulk pace of ~0.25–0.5% bodyweight per week (Iraki et al. 2019, Sports; Slater et al. 2019).
+// - Pace per goal (see PACE_PCT in game.ts). Lean bulk: ~0.25–0.5% bodyweight per week (Iraki et al. 2019, Sports; Slater et al. 2019).
 //   Slower gain is leaner (Garthe et al. 2013), so we only nudge calories in small 150 kcal steps.
 // - Progression by effort: double progression (add reps inside the range, then load) and
 //   autoregulating by how hard the session felt. Load autoregulation performs about as well as fixed
@@ -11,7 +11,10 @@
 import { addDays, parseDay } from './game';
 
 export type Feel = 'easy' | 'right' | 'hard';
-export type TrainingSlot = 'pushA' | 'pullA' | 'legsA' | 'pushB' | 'pullB' | 'legsB';
+export type TrainingSlot =
+  | 'pushA' | 'pullA' | 'legsA' | 'pushB' | 'pullB' | 'legsB'
+  | 'upperA' | 'lowerA' | 'upperB' | 'lowerB'
+  | 'fullA' | 'fullB' | 'fullC';
 
 export type AdaptiveData = {
   feel: Record<string, Feel>; // dayKey -> how the training session felt
@@ -149,16 +152,24 @@ export function weeklyTrend(weights: { date: string; kg: number }[], today: stri
 export const KCAL_STEP = 150;
 const COOLDOWN_DAYS = 14;
 
-/** Nudges the calorie target toward a 0.25–0.5%/week gain. Returns null when nothing should change. */
-export function calorieCheck(weights: { date: string; kg: number }[], adaptive: AdaptiveData, today: string) {
+/**
+ * Nudges the calorie target toward the goal's weekly pace, in % of bodyweight (lean bulk: 0.25–0.5% gain;
+ * fat loss: 0.5–1% loss). Returns null when nothing should change.
+ */
+export function calorieCheck(
+  weights: { date: string; kg: number }[],
+  adaptive: AdaptiveData,
+  today: string,
+  pacePct: readonly [number, number] = [0.25, 0.5],
+) {
   if (adaptive.kcalAdjustedOn && addDays(adaptive.kcalAdjustedOn, COOLDOWN_DAYS) > today) return null;
   const trend = weeklyTrend(weights, today);
   if (trend == null) return null;
   const current = weights[weights.length - 1].kg;
   const pct = (trend / current) * 100;
   let step = 0;
-  if (pct < 0.25) step = KCAL_STEP;
-  else if (pct > 0.5) step = -KCAL_STEP;
+  if (pct < pacePct[0]) step = KCAL_STEP;
+  else if (pct > pacePct[1]) step = -KCAL_STEP;
   if (!step) return null;
   const kcalAdjust = Math.max(-450, Math.min(600, adaptive.kcalAdjust + step));
   if (kcalAdjust === adaptive.kcalAdjust) return null;

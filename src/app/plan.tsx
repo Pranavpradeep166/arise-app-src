@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseList } from '../components/ExerciseList';
 import { Label, Panel } from '../components/ui';
 import { parseDay } from '../lib/game';
-import { WeekDay, useWeekPlan } from '../lib/store';
+import { SPLIT_INFO } from '../lib/program';
+import { WeekDay, useStore, useWeekPlan } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
 
 const STATUS: Record<WeekDay['status'], { label: string; color: string }> = {
@@ -22,6 +23,7 @@ const shortDate = (k: string) => parseDay(k).toLocaleDateString(undefined, { day
 export default function PlanRoute() {
   const insets = useSafeAreaInsets();
   const week = useWeekPlan();
+  const days = useStore().profile?.days ?? 6;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top || space.md }]}>
@@ -36,8 +38,8 @@ export default function PlanRoute() {
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={styles.intro}>
-          Push, Pull, Legs, twice through, Monday to Saturday. Sunday is always rest. The workouts run in order, so if you
-          miss a day, the next training day gives you the session you missed.
+          {SPLIT_INFO[days].about} The other days are rest. The workouts run in order, so if you miss a day, the next
+          training day gives you the session you missed.
         </Text>
 
         {week?.days.map((d) => (d.plan.isTraining ? <TrainingDay key={d.key} day={d} /> : <OffDay key={d.key} day={d} />))}

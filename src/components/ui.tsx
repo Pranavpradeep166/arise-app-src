@@ -245,6 +245,7 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
       style={[styles.chip, active ? { borderColor: colors.primary, backgroundColor: `${colors.primary}26`, ...glow(colors.primary, 0.5, 10) } : {}]}
     >
       <Text style={[styles.chipText, active && { color: colors.text }]}>{label}</Text>

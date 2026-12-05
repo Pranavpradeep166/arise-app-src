@@ -2,7 +2,6 @@
 // and with no server. They follow the phone's notification settings (silent mode, Focus).
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { trainingDays } from './quests';
 
 export type Time = { hour: number; minute: number };
 export type Reminders = {
@@ -75,19 +74,22 @@ const WEIGH = { title: 'Weigh in', body: 'Before food. The System uses your tren
 const MEAL_LINES = ['Breakfast. Start the protein count.', 'Lunch. Hit a protein source.', 'Snack. Shake, eggs or curd.', 'Dinner. Close out your fuel quest.'];
 
 /** Replaces every scheduled ARISE reminder with the current settings. Returns how many were scheduled. */
-export async function applyReminders(r: Reminders): Promise<number> {
+const MON_SAT = [1, 2, 3, 4, 5, 6];
+
+/** `weekdays` are the training days (JS weekdays, 0 = Sunday) for the workout reminder. */
+export async function applyReminders(r: Reminders, weekdays: number[] = MON_SAT): Promise<number> {
   if (!supported) return 0;
   await Notifications.cancelAllScheduledNotificationsAsync();
   const jobs: Notifications.NotificationRequestInput[] = [];
 
   if (r.wake.on) jobs.push({ content: { ...WAKE, sound: true }, trigger: daily(r.wake.time) });
   if (r.workout.on) {
-    for (const d of trainingDays()) {
+    for (const jsDay of weekdays) {
       jobs.push({
         content: { ...WORKOUT, sound: true },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-          weekday: d.jsDay + 1, // expo: 1 = Sunday
+          weekday: jsDay + 1, // expo: 1 = Sunday
           hour: r.workout.time.hour,
           minute: r.workout.time.minute,
         },
@@ -118,10 +120,10 @@ export type PushJob = { days: number[]; time: string; title: string; body: strin
 const hhmm = (t: Time) => `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
-export function pushJobs(r: Reminders): PushJob[] {
+export function pushJobs(r: Reminders, weekdays: number[] = MON_SAT): PushJob[] {
   const jobs: PushJob[] = [];
   if (r.wake.on) jobs.push({ days: EVERY_DAY, time: hhmm(r.wake.time), ...WAKE, tag: 'wake', urgent: true });
-  if (r.workout.on) jobs.push({ days: trainingDays().map((d) => d.jsDay), time: hhmm(r.workout.time), ...WORKOUT, tag: 'workout' });
+  if (r.workout.on) jobs.push({ days: weekdays, time: hhmm(r.workout.time), ...WORKOUT, tag: 'workout' });
   if (r.meals.on)
     r.meals.times.forEach((t, i) =>
       jobs.push({ days: EVERY_DAY, time: hhmm(t), title: 'Fuel quest', body: MEAL_LINES[i] ?? 'Time to eat.', tag: `meal${i}` }),

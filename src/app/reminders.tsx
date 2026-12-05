@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Group } from '../components/ui';
 import { Reminders, Time, applyReminders, ensurePermission, formatTime, shiftTime, supported } from '../lib/reminders';
+import { scheduleOf } from '../lib/quests';
 import { useStore } from '../lib/store';
 import { PushState, disablePush, enablePush, pushState, syncPush, testPush } from '../lib/webpush';
 import { colors, fonts, space, type } from '../lib/theme';
@@ -22,6 +23,10 @@ export default function RemindersRoute() {
   const [push, setPush] = useState<PushState | null>(web ? null : 'unsupported');
   const [busy, setBusy] = useState(false);
   const canSet = supported || push === 'on';
+  const weekdays = scheduleOf(s.profile).weekdays;
+  const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const trainingSub =
+    weekdays.length === 6 ? 'Monday to Saturday' : weekdays.length === 5 ? 'Monday to Friday' : weekdays.map((d) => DAY[d]).join(', ');
 
   useEffect(() => {
     if (web) pushState().then(setPush).catch(() => setPush('unsupported'));
@@ -34,7 +39,7 @@ export default function RemindersRoute() {
       return;
     }
     const id = setTimeout(() => {
-      (web ? syncPush(r) : applyReminders(r))
+      (web ? syncPush(r, weekdays) : applyReminders(r, weekdays))
         .then((n) => {
           if (n == null) return;
           setStatus(n ? `${n} reminder${n === 1 ? '' : 's'} scheduled` : 'All reminders off');
@@ -89,7 +94,7 @@ export default function RemindersRoute() {
           <PushPanel
             state={push}
             busy={busy}
-            onEnable={() => runPush(() => enablePush(r).then((st) => st !== 'on' && Promise.reject()), 'Notifications are on.')}
+            onEnable={() => runPush(() => enablePush(r, weekdays).then((st) => st !== 'on' && Promise.reject()), 'Notifications are on.')}
             onTest={() => runPush(testPush, 'Test sent. It should arrive in a few seconds.')}
             onDisable={() => runPush(disablePush, 'Notifications are off.')}
           />
@@ -115,7 +120,7 @@ export default function RemindersRoute() {
 
         <Section
           title="Workout"
-          sub="On training days: Monday to Saturday"
+          sub={`On training days: ${trainingSub}`}
           on={r.workout.on} enabled={canSet}
           onToggle={(v) => toggle('workout', v)}
         >

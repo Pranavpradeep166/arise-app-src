@@ -45,7 +45,7 @@ async function post(path: string, body: unknown) {
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Calcutta';
 
 /** Asks for permission (must run from a tap), subscribes, and sends the schedule. */
-export async function enablePush(r: Reminders): Promise<PushState> {
+export async function enablePush(r: Reminders, weekdays?: number[]): Promise<PushState> {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
   const reg = (await registration()) ?? (await navigator.serviceWorker.register('sw.js'));
@@ -53,16 +53,16 @@ export async function enablePush(r: Reminders): Promise<PushState> {
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) }));
-  await post('/subscribe', { subscription: sub.toJSON(), jobs: pushJobs(r), tz: tz() });
+  await post('/subscribe', { subscription: sub.toJSON(), jobs: pushJobs(r, weekdays), tz: tz() });
   return 'on';
 }
 
 /** Sends the current schedule. Call after any reminder change; does nothing if push is off. */
-export async function syncPush(r: Reminders): Promise<number | null> {
+export async function syncPush(r: Reminders, weekdays?: number[]): Promise<number | null> {
   if (!isWeb || !SERVER) return null;
   const sub = await (await registration())?.pushManager.getSubscription();
   if (!sub) return null;
-  const jobs = pushJobs(r);
+  const jobs = pushJobs(r, weekdays);
   await post('/subscribe', { subscription: sub.toJSON(), jobs, tz: tz() });
   return jobs.length;
 }

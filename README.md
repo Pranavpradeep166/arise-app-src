@@ -16,6 +16,14 @@ Built for a **lean bulk + V-taper** goal (wide lats, capped shoulders, small wai
 
 Edits to the code reload live on your phone.
 
+## Plans for anyone
+
+On sign-up (and later in Edit profile) you choose a goal (build muscle, lose fat, recomp, get stronger),
+a focus (V-taper, glutes & legs, both, or balanced), 3–6 training days and gym or home. The split follows
+the days (full body, upper/lower, upper/lower + PPL, or PPL ×2), focus decides where the extra sets go,
+and goal sets calories, protein, the weekly weight pace and extras like daily steps on a cut. Sex only
+changes the calorie formula. Saves from before this keep the original 6-day PPL lean bulk.
+
 ## What's in v1
 
 | Screen | What it does |
