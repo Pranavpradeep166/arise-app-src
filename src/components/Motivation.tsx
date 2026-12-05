@@ -12,6 +12,7 @@ import { sfx } from '../lib/sfx';
 import { Record_, useStore } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
 import { Emblem } from './art';
+import { ChestAnimation } from './ChestAnimation';
 import { Bar, Button, Flourish, Panel } from './ui';
 
 const success = () => Platform.OS !== 'web' && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -55,15 +56,12 @@ export function DailyChest() {
   return (
     <Panel title="Daily Chest" accent={accent} style={{ marginTop: space.xl }}>
       <View style={styles.chestRow}>
-        <Animated.View
-          style={
-            got && !reduced
-              ? { animationName: { from: { transform: [{ scale: 0.9 }] }, '50%': { transform: [{ scale: 1.08 }] }, to: { transform: [{ scale: 1 }] } }, animationDuration: '500ms', animationTimingFunction: 'ease-out' }
-              : undefined
-          }
-        >
+        {reduced ? (
+          // Reduce Motion: the still, code-drawn chest instead of the animation.
           <ChestIcon open={!!got} color={accent} />
-        </Animated.View>
+        ) : (
+          <ChestAnimation open={!!got} size={120} />
+        )}
         <View style={{ flex: 1 }}>
           {got ? (
             <>
