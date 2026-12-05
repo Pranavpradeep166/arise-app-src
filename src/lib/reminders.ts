@@ -76,7 +76,7 @@ export async function applyReminders(r: Reminders): Promise<number> {
   if (r.workout.on) {
     for (const d of trainingDays()) {
       jobs.push({
-        content: { title: `${d.name} today`, body: 'Your training quest is waiting. Clear it for STR XP.', sound: true },
+        content: { title: 'Training today', body: 'Your next session is waiting. Clear it for XP.', sound: true },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
           weekday: d.jsDay + 1, // expo: 1 = Sunday

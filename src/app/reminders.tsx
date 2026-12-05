@@ -74,7 +74,7 @@ export default function RemindersRoute() {
 
         <Section
           title="Workout"
-          sub="On training days: Monday, Tuesday, Thursday and Friday"
+          sub="On training days: Monday to Saturday"
           on={r.workout.on}
           onToggle={(v) => toggle('workout', v)}
         >

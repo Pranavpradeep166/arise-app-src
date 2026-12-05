@@ -1,9 +1,9 @@
 // App state, persisted on-device with AsyncStorage.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, parseDay, streak } from './game';
+import { Profile, STATS, Stat, addDays, dayKey, levelFromXp, streak } from './game';
 import { ADAPTIVE_EMPTY, AdaptiveData, Feel, afterRating, calorieCheck, prescriptionFor } from './adaptive';
-import { DayPlan, Quest, catchUpFor, planForDay, slotOf, trainingCount } from './quests';
+import { DayPlan, Quest, planForDay, projectedSlot, slotOf, trainingCount } from './quests';
 import { weekStart } from './checkin';
 import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
@@ -23,6 +23,9 @@ type Data = {
   muted: boolean; // UI sounds off
   checkinSnoozedOn: string | null; // "Ask me later" hides the weekly weigh-in for the rest of that day
   lastVerdict: SavedVerdict | null;
+  // Day the Push/Pull/Legs queue started. Saves from the old Upper/Lower split get today on first load,
+  // so old sessions don't shift the new queue or its per-workout tips.
+  programSince: string | null;
 };
 
 export type SavedVerdict = { date: string; tone: string; headline: string; lines: string[] };
@@ -39,6 +42,7 @@ const EMPTY: Data = {
   muted: false,
   checkinSnoozedOn: null,
   lastVerdict: null,
+  programSince: null,
 };
 
 type Store = Data & {
@@ -62,16 +66,22 @@ type Store = Data & {
 
 const Ctx = createContext<Store | null>(null);
 
+/** First day that counts for the training queue and the adaptive rules. */
+export function sinceOf(d: Pick<Data, 'profile' | 'programSince'>, today: string) {
+  const start = d.profile?.startDate ?? today;
+  return d.programSince && d.programSince > start ? d.programSince : start;
+}
+
 /** Everything the adaptive rules need to read from saved data. */
 export function historyOf(d: Data, today: string) {
   const equipment = d.profile?.equipment ?? 'gym';
-  const startDate = d.profile?.startDate ?? today;
+  const startDate = sinceOf(d, today);
   return {
     today,
     startDate,
     done: d.done,
     adaptive: d.adaptive,
-    slotOf: (k: string) => slotOf(k, d.done, startDate), // includes Saturday catch-ups
+    slotOf: (k: string) => slotOf(k, d.done, startDate),
     trainingCount: (slot: Parameters<typeof trainingCount>[1]) => trainingCount(equipment, slot),
   };
 }
@@ -88,12 +98,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const saved = JSON.parse(raw);
+        const reminders = { ...DEFAULT_REMINDERS, ...saved.reminders };
+        const migrating = !!saved.profile && !saved.programSince;
+        // Workout reminders move from 4 fixed weekdays to Monday–Saturday.
+        if (migrating && reminders.workout.on) applyReminders(reminders).catch(() => {});
         // Older saves predate these fields; merge so new defaults fill the gaps.
         setData({
           ...EMPTY,
           ...saved,
           adaptive: { ...ADAPTIVE_EMPTY, ...saved.adaptive },
-          reminders: { ...DEFAULT_REMINDERS, ...saved.reminders },
+          reminders,
+          programSince: migrating ? dayKey() : (saved.programSince ?? null),
         });
       })
       .catch(() => {})
@@ -111,6 +126,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({
       ...d,
       profile: { ...p, startDate: d.profile?.startDate ?? dayKey() },
+      programSince: d.programSince ?? dayKey(),
       weights: d.weights.length ? d.weights : [{ date: dayKey(), kg: p.weightKg }],
     }));
   }, []);
@@ -222,54 +238,54 @@ export function useStore() {
 
 export function useTodayPlan() {
   const s = useStore();
-  const { profile, today, missedYesterday, done, adaptive } = s;
+  const { profile, today, missedYesterday, done, adaptive, programSince } = s;
   return useMemo(() => {
     if (!profile) return null;
-    const slot = slotOf(today, done, profile.startDate);
+    const d = { ...EMPTY, profile, done, adaptive, programSince };
+    const slot = slotOf(today, done, sinceOf(d, today));
     // Judge today's prescription only from earlier days, so ticking quests today doesn't change it.
-    const h = historyOf({ ...EMPTY, profile, done, adaptive }, today);
-    const prescription = slot ? prescriptionFor(h, slot) : undefined;
-    return planForDay(profile, today, missedYesterday, { prescription, kcalAdjust: adaptive.kcalAdjust, done });
-  }, [profile, today, missedYesterday, done, adaptive]);
+    const prescription = slot ? prescriptionFor(historyOf(d, today), slot) : undefined;
+    return planForDay(profile, today, missedYesterday, { slot, prescription, kcalAdjust: adaptive.kcalAdjust });
+  }, [profile, today, missedYesterday, done, adaptive, programSince]);
 }
 
 export type WeekDay = {
   key: string;
   plan: DayPlan;
   status: 'done' | 'missed' | 'today' | 'upcoming' | 'off';
-  /** A future Saturday that will turn into a catch-up session if one is missed. */
-  flex: boolean;
 };
 
-/** This week, Monday to Sunday, with each day's workout, plus the next training session after today. */
+/**
+ * Seven days with each day's workout, plus the next training session after today.
+ * Normally this week, Monday to Sunday; in the first week of the plan it starts on the plan's first day instead.
+ */
 export function useWeekPlan() {
-  const { profile, today, done, adaptive } = useStore();
+  const { profile, today, done, adaptive, programSince } = useStore();
   const todayPlan = useTodayPlan();
   return useMemo(() => {
     if (!profile || !todayPlan) return null;
-    const d = { ...EMPTY, profile, done, adaptive };
+    const d = { ...EMPTY, profile, done, adaptive, programSince };
+    const since = sinceOf(d, today);
     const trained = (k: string) => (done[k] ?? []).some((id) => id.startsWith('ex-'));
 
-    // A future day knows only what has already happened: Saturday catches up a session missed before today.
     const planFor = (k: string): DayPlan => {
       if (k === today) return todayPlan;
-      if (k < today) return planForDay(profile, k, false, { kcalAdjust: adaptive.kcalAdjust, done });
-      const cu = catchUpFor(k, done, profile.startDate);
-      const known = cu && cu.from < today ? done : undefined;
-      const slot = slotOf(k, known, profile.startDate);
-      let prescription = slot ? prescriptionFor(historyOf(d, k), slot) : undefined;
+      // Past days show the workout they held; future days assume you train every day until then.
+      const slot = projectedSlot(k, today, done, since);
+      let prescription = slot && k > today ? prescriptionFor(historyOf(d, k), slot) : undefined;
       // Days between now and then haven't happened yet, so don't forecast a comeback for them.
       if (prescription?.mode === 'comeback') prescription = undefined;
-      return planForDay(profile, k, false, { prescription, kcalAdjust: adaptive.kcalAdjust, done: known });
+      return planForDay(profile, k, false, { slot, prescription, kcalAdjust: adaptive.kcalAdjust });
     };
 
     const monday = weekStart(today);
+    const first = since > monday ? since : monday;
     const days: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
-      const k = addDays(monday, i);
+      const k = addDays(first, i);
       const plan = planFor(k);
       const status: WeekDay['status'] =
-        k === today ? 'today' : !plan.isTraining ? 'off' : k > today ? 'upcoming' : trained(k) ? 'done' : k < profile.startDate ? 'off' : 'missed';
-      return { key: k, plan, status, flex: k > today && !plan.isTraining && parseDay(k).getDay() === 6 };
+        k === today ? 'today' : !plan.isTraining ? 'off' : k > today ? 'upcoming' : trained(k) ? 'done' : 'missed';
+      return { key: k, plan, status };
     });
 
     let next: { key: string; plan: DayPlan } | null = null;
@@ -279,7 +295,7 @@ export function useWeekPlan() {
       if (plan.isTraining) next = { key: k, plan };
     }
     return { days, next };
-  }, [profile, today, done, adaptive, todayPlan]);
+  }, [profile, today, done, adaptive, programSince, todayPlan]);
 }
 
 export { STATS };

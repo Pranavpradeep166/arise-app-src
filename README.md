@@ -21,7 +21,7 @@ Edits to the code reload live on your phone.
 | Screen | What it does |
 |---|---|
 | **Onboarding** | Registers you (height in ft/in or cm, weight, age, gym/home) and calculates calories + protein |
-| **Quest** | Today's quests from a 4-day Upper/Lower V-taper split + recovery + fuel quests. +50 XP bonus when all are cleared |
+| **Quest** | Today's quests from a 6-day Push/Pull/Legs split (side delts, lat width, glutes) + fuel quests. +50 XP bonus when all are cleared |
 | **Status** | Level, rank, streak and the STR / AGI / VIT / DIS attributes |
 | **Body** | Weight log with a trend chart, daily fuel targets |
 | **Penalty** | Miss a day → tomorrow adds a penalty quest (extra 500 kcal meal + 50 push-ups) |
@@ -30,7 +30,7 @@ Edits to the code reload live on your phone.
 | **Weekly weigh-in** | First open each week (from Monday) asks for your weight, then the System gives a verdict on your pace: praise, a warning, or a calorie change (`src/lib/checkin.ts`). The last verdict stays on the Body tab |
 | **Reminders** | Workout, meal, sleep and weigh-in reminders at times you pick (local notifications, work in Expo Go). Body tab → Reminders |
 
-Weekly split: Mon Upper A (width) · Tue Lower A · Wed Recovery · Thu Upper B · Fri Lower B · Sat Recovery · Sun Rest.
+Weekly split: Push A, Pull A, Legs A, Push B, Pull B, Legs B as a rolling queue, Monday to Saturday. Sunday is always rest. A missed day pushes that workout to the next training day.
 
 Data is saved on the phone (AsyncStorage). No account or server needed yet.
 

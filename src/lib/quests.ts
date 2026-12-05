@@ -18,7 +18,7 @@ export type Quest = {
 };
 
 export type DayPlan = {
-  dayName: string; // "Upper A — Width"
+  dayName: string; // "Push A"
   subtitle: string;
   isTraining: boolean;
   slot: TrainingSlot | null;
@@ -29,127 +29,153 @@ export type DayPlan = {
 
 type Ex = [title: string, detail: string, focus: string];
 
-const PROGRAM: Record<Equipment, Record<'upperA' | 'lowerA' | 'upperB' | 'lowerB', Ex[]>> = {
+// Push / Pull / Legs, twice a week, Monday to Saturday. Built for a V-taper and a stronger lower body:
+// extra side-delt work on push days, lat width on pull days, glute-first leg days.
+// Volume lands around 12–20 hard sets per muscle a week (more for side delts, lats and glutes),
+// mostly 6–15 reps taken to 1–3 reps short of failure, which is where the hypertrophy evidence points.
+const PROGRAM: Record<Equipment, Record<TrainingSlot, Ex[]>> = {
   gym: {
-    upperA: [
-      ['Lat Pulldown (wide)', '4 × 8–10 · drive elbows to hips', 'Lats'],
-      ['Incline Dumbbell Press', '3 × 8–10 · 2s lowering', 'Upper chest'],
-      ['Seated Cable Row', '3 × 10–12 · squeeze 1s', 'Mid back'],
-      ['Dumbbell Lateral Raise', '4 × 12–15 · light, strict', 'Side delts'],
-      ['Face Pull', '3 × 15', 'Rear delts'],
-      ['Incline Curl', '2 × 12', 'Biceps'],
+    pushA: [
+      ['Incline Dumbbell Press', '3 × 6–10 · 2s lowering', 'Upper chest'],
+      ['Seated Dumbbell Shoulder Press', '3 × 8–10', 'Front delts'],
+      ['Dumbbell Lateral Raise', '4 × 12–20 · light, strict', 'Side delts'],
+      ['Machine Chest Press', '2 × 8–12', 'Chest'],
+      ['Cable Lateral Raise', '3 × 12–15 · each arm', 'Side delts'],
+      ['Overhead Cable Triceps Extension', '3 × 10–15', 'Triceps'],
     ],
-    lowerA: [
-      ['Back Squat', '4 × 6–8 · add weight weekly', 'Quads'],
-      ['Romanian Deadlift', '3 × 8–10', 'Hamstrings'],
-      ['Leg Press', '3 × 10–12', 'Quads'],
-      ['Standing Calf Raise', '3 × 15', 'Calves'],
-      ['Hanging Knee Raise', '3 × 12', 'Core'],
+    pullA: [
+      ['Pull-ups (assisted if needed)', '4 × 6–10 · full hang to chin over bar', 'Lats'],
+      ['Wide-grip Lat Pulldown', '3 × 8–12 · drive elbows to hips', 'Lats'],
+      ['Chest-supported Row', '3 × 8–12 · squeeze 1s', 'Upper back'],
+      ['Straight-arm Pulldown', '2 × 12–15', 'Lats'],
+      ['Face Pull', '3 × 15–20', 'Rear delts'],
+      ['Incline Dumbbell Curl', '3 × 10–12', 'Biceps'],
     ],
-    upperB: [
-      ['Pull-ups (assisted if needed)', '4 × 6–8 · full hang to chin over bar', 'Lats'],
-      ['Seated Overhead Press', '3 × 6–8', 'Shoulders'],
-      ['Flat Bench Press', '3 × 8', 'Chest'],
-      ['Chest-supported Row', '3 × 10', 'Upper back'],
-      ['Cable Lateral Raise', '4 × 15 · each arm', 'Side delts'],
-      ['Triceps Pushdown', '2 × 12', 'Triceps'],
+    legsA: [
+      ['Barbell Hip Thrust', '4 × 8–12 · 1s squeeze at the top', 'Glutes'],
+      ['Romanian Deadlift', '3 × 8–10 · hips back, soft knees', 'Glutes & hamstrings'],
+      ['Bulgarian Split Squat', '3 × 8–12 / leg · lean forward', 'Glutes'],
+      ['Leg Press (feet high)', '3 × 10–15', 'Quads & glutes'],
+      ['Cable Glute Kickback', '3 × 12–15 / leg', 'Glutes'],
+      ['Standing Calf Raise', '3 × 10–15', 'Calves'],
     ],
-    lowerB: [
-      ['Trap-bar / Conventional Deadlift', '3 × 5', 'Posterior chain'],
-      ['Bulgarian Split Squat', '3 × 10 / leg', 'Quads & glutes'],
-      ['Lying Leg Curl', '3 × 12', 'Hamstrings'],
-      ['Seated Calf Raise', '3 × 15', 'Calves'],
-      ['Plank', '3 × 45s', 'Core'],
+    pushB: [
+      ['Barbell Bench Press', '3 × 5–8', 'Chest'],
+      ['Machine Shoulder Press', '3 × 8–12', 'Shoulders'],
+      ['Lean-away Cable Lateral Raise', '4 × 12–15 · each arm', 'Side delts'],
+      ['Low-to-high Cable Fly', '3 × 12–15', 'Upper chest'],
+      ['Dumbbell Lateral Raise', '3 × 15–20 · last set to failure', 'Side delts'],
+      ['Triceps Pushdown', '3 × 10–15', 'Triceps'],
+    ],
+    pullB: [
+      ['Neutral-grip Lat Pulldown', '4 × 8–12', 'Lats'],
+      ['Single-arm Dumbbell Row', '3 × 8–12 / arm · pull to the hip', 'Lats'],
+      ['Wide-grip Seated Cable Row', '3 × 10–12', 'Upper back'],
+      ['Kneeling Single-arm Cable Pulldown', '2 × 12–15 / arm', 'Lats'],
+      ['Reverse Pec Deck', '3 × 15–20', 'Rear delts'],
+      ['Hammer Curl', '3 × 10–12', 'Biceps'],
+    ],
+    legsB: [
+      ['Back Squat', '3 × 6–10', 'Quads & glutes'],
+      ['Hip Thrust (machine or barbell)', '3 × 10–15', 'Glutes'],
+      ['45° Back Extension (glute bias)', '3 × 12–15 · round the upper back', 'Glutes'],
+      ['Seated Leg Curl', '3 × 10–12', 'Hamstrings'],
+      ['Hip Abduction Machine', '3 × 15–20 · lean forward', 'Upper glutes'],
+      ['Seated Calf Raise', '3 × 12–15', 'Calves'],
     ],
   },
   home: {
-    upperA: [
-      ['Pull-ups / Negatives', '4 × max · 4s lowering on negatives', 'Lats'],
-      ['Push-ups (feet elevated)', '4 × 10–20', 'Upper chest'],
-      ['Inverted Row (table/bar)', '3 × 10–12', 'Mid back'],
-      ['Lateral Raise (bottles/backpack)', '4 × 15–20', 'Side delts'],
-      ['Pike Push-ups', '3 × 8–12', 'Shoulders'],
+    pushA: [
+      ['Push-ups (feet elevated)', '4 × 8–20', 'Upper chest'],
+      ['Pike Push-ups', '3 × 6–12', 'Shoulders'],
+      ['Lateral Raise (bottles/backpack)', '4 × 15–25', 'Side delts'],
+      ['Lean-away Lateral Raise (door frame)', '3 × 12–20 · each arm', 'Side delts'],
+      ['Bench Dips (chair)', '3 × 10–15', 'Triceps'],
     ],
-    lowerA: [
-      ['Bulgarian Split Squat', '4 × 12 / leg', 'Quads'],
-      ['Single-leg Glute Bridge', '3 × 12 / leg', 'Glutes'],
-      ['Step-ups (chair)', '3 × 12 / leg', 'Quads'],
-      ['Single-leg Calf Raise', '3 × 15 / leg', 'Calves'],
-      ['Hollow Hold', '3 × 30s', 'Core'],
+    pullA: [
+      ['Pull-ups / Negatives', '4 × 5–10 · 4s lowering on negatives', 'Lats'],
+      ['Inverted Row (table/bar)', '3 × 8–15', 'Upper back'],
+      ['Towel Row (door)', '3 × 10–15', 'Lats'],
+      ['Prone Y-T-W Raise', '3 × 10 each', 'Rear delts'],
+      ['Backpack Curl', '3 × 10–15', 'Biceps'],
     ],
-    upperB: [
-      ['Chin-ups', '4 × max', 'Lats & biceps'],
-      ['Decline Pike Push-ups', '3 × 8–10', 'Shoulders'],
-      ['Diamond Push-ups', '3 × 10–15', 'Triceps'],
-      ['Towel Row (door)', '3 × 12', 'Upper back'],
-      ['Lateral Raise (bottles/backpack)', '4 × 15–20', 'Side delts'],
+    legsA: [
+      ['Single-leg Hip Thrust (couch)', '4 × 10–15 / leg', 'Glutes'],
+      ['Bulgarian Split Squat', '3 × 10–15 / leg · lean forward', 'Glutes'],
+      ['Single-leg RDL (backpack)', '3 × 10–12 / leg', 'Glutes & hamstrings'],
+      ['Frog Pump', '3 × 20–30', 'Glutes'],
+      ['Single-leg Calf Raise', '3 × 12–20 / leg', 'Calves'],
     ],
-    lowerB: [
-      ['Pistol Squat (to box)', '3 × 6–8 / leg', 'Quads'],
-      ['Nordic Curl (negatives)', '3 × 5', 'Hamstrings'],
-      ['Walking Lunges', '3 × 20 steps', 'Legs'],
-      ['Calf Raise (stairs)', '3 × 20', 'Calves'],
-      ['Plank', '3 × 45s', 'Core'],
+    pushB: [
+      ['Deficit Push-ups (books)', '3 × 8–15', 'Chest'],
+      ['Decline Pike Push-ups', '3 × 6–10', 'Shoulders'],
+      ['Lateral Raise (bottles/backpack)', '4 × 15–25', 'Side delts'],
+      ['Diamond Push-ups', '3 × 8–15', 'Triceps'],
+    ],
+    pullB: [
+      ['Chin-ups', '4 × 5–10', 'Lats & biceps'],
+      ['Wide Inverted Row', '3 × 8–15', 'Upper back'],
+      ['Single-arm Backpack Row', '3 × 10–15 / arm', 'Lats'],
+      ['Reverse Snow Angels', '3 × 12–15', 'Rear delts'],
+      ['Backpack Hammer Curl', '3 × 10–15', 'Biceps'],
+    ],
+    legsB: [
+      ['Backpack Squat (pause)', '3 × 12–20', 'Quads & glutes'],
+      ['Glute Bridge (backpack)', '3 × 12–20', 'Glutes'],
+      ['Deficit Reverse Lunge', '3 × 10–12 / leg', 'Glutes'],
+      ['Nordic Curl (negatives)', '3 × 4–6', 'Hamstrings'],
+      ['Side-lying Hip Abduction', '3 × 15–25 / leg', 'Upper glutes'],
+      ['Calf Raise (stairs)', '3 × 15–20', 'Calves'],
     ],
   },
 };
 
 type Done = Record<string, string[]>;
-type DayType = TrainingSlot | 'recovery' | 'flex' | 'rest';
 
-// Mon..Sun  (JS getDay: 0 = Sunday). Sunday is always rest: the gym is closed.
-// Saturday is a flex day: it runs any session missed Monday to Friday, otherwise it's active recovery.
-const WEEK: Record<number, { key: DayType; name: string; sub: string }> = {
-  1: { key: 'upperA', name: 'Upper A', sub: 'Width — lats & side delts' },
-  2: { key: 'lowerA', name: 'Lower A', sub: 'Foundation — squat pattern' },
-  3: { key: 'recovery', name: 'Active Recovery', sub: 'Walk, hang, mobilise' },
-  4: { key: 'upperB', name: 'Upper B', sub: 'Frame — pull-ups & press' },
-  5: { key: 'lowerB', name: 'Lower B', sub: 'Power — hinge pattern' },
-  6: { key: 'flex', name: 'Active Recovery', sub: 'Walk, hang, mobilise · nothing to catch up' },
-  0: { key: 'rest', name: 'Rest Day', sub: 'Gym closed · eat, sleep, grow' },
+/** The rolling order. A missed day doesn't skip a workout: the next training day runs it instead. */
+export const QUEUE: TrainingSlot[] = ['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB'];
+
+export const SLOT_INFO: Record<TrainingSlot, { name: string; sub: string }> = {
+  pushA: { name: 'Push A', sub: 'Shoulder width — side delts & upper chest' },
+  pullA: { name: 'Pull A', sub: 'Lat width — pull-ups & pulldowns' },
+  legsA: { name: 'Legs A', sub: 'Glutes — hip thrust & hinge' },
+  pushB: { name: 'Push B', sub: 'Press strength & side delts' },
+  pullB: { name: 'Pull B', sub: 'Back thickness & rear delts' },
+  legsB: { name: 'Legs B', sub: 'Glutes & quads — squat pattern' },
 };
 
-const isSlot = (k: DayType): k is TrainingSlot => k !== 'recovery' && k !== 'flex' && k !== 'rest';
-
-/** Display name and subtitle of each workout. */
-export const SLOT_INFO = Object.fromEntries(
-  Object.values(WEEK)
-    .filter((v) => isSlot(v.key))
-    .map((v) => [v.key, { name: v.name, sub: v.sub }]),
-) as Record<TrainingSlot, { name: string; sub: string }>;
+/** Sunday is always rest: the gym is closed. Every other day is a training day. */
+export const isTrainingDay = (key: string) => parseDay(key).getDay() !== 0;
 
 const trainedOn = (done: Done, key: string) => (done[key] ?? []).some((id) => id.startsWith('ex-'));
 
-/** On Saturday: the first session skipped Monday to Friday of that week, if any. */
-export function catchUpFor(key: string, done: Done, startDate?: string): { slot: TrainingSlot; from: string } | null {
-  if (WEEK[parseDay(key).getDay()].key !== 'flex') return null;
-  for (let i = 5; i >= 1; i--) {
-    const d = addDays(key, -i);
-    if (startDate && d < startDate) continue;
-    const k = WEEK[parseDay(d).getDay()].key;
-    if (isSlot(k) && !trainedOn(done, d)) return { slot: k, from: d };
-  }
-  return null;
+/** Sessions trained from `since` up to, not including, `key`. */
+function sessionsBefore(key: string, done: Done, since: string) {
+  let n = 0;
+  for (const k of Object.keys(done)) if (k >= since && k < key && trainedOn(done, k)) n++;
+  return n;
+}
+
+/** Which workout a day holds (null on Sunday): the next one in the queue after every session trained so far. */
+export function slotOf(key: string, done: Done, since: string): TrainingSlot | null {
+  if (!isTrainingDay(key)) return null;
+  return QUEUE[sessionsBefore(key, done, since) % QUEUE.length];
 }
 
 /**
- * Which workout falls on a day, or null for recovery / rest days.
- * Pass `done` to include Saturday catch-up sessions; without it you get the fixed weekly split.
+ * Like slotOf, but for a day after today it assumes every training day from today on gets done,
+ * so the week ahead shows the order the queue will actually run in.
  */
-export function slotOf(key: string, done?: Done, startDate?: string): TrainingSlot | null {
-  const k = WEEK[parseDay(key).getDay()].key;
-  if (isSlot(k)) return k;
-  return done ? (catchUpFor(key, done, startDate)?.slot ?? null) : null;
+export function projectedSlot(key: string, today: string, done: Done, since: string): TrainingSlot | null {
+  if (key <= today) return slotOf(key, done, since);
+  if (!isTrainingDay(key)) return null;
+  let n = sessionsBefore(today, done, since);
+  for (let k = today; k < key; k = addDays(k, 1)) if (isTrainingDay(k)) n++;
+  return QUEUE[n % QUEUE.length];
 }
 
-/** Weekdays with a fixed workout, for reminders. jsDay: 0 = Sunday. */
-export const trainingDays = () =>
-  Object.entries(WEEK)
-    .filter(([, v]) => isSlot(v.key))
-    .map(([d, v]) => ({ jsDay: Number(d), name: v.name }));
-
-/** The exercises of a workout, unadapted: [title, detail, focus]. */
-export const programFor = (equipment: Equipment, slot: TrainingSlot) => PROGRAM[equipment][slot];
+/** Weekdays with a workout, for reminders. jsDay: 0 = Sunday. */
+export const trainingDays = () => [1, 2, 3, 4, 5, 6].map((jsDay) => ({ jsDay }));
 
 export const trainingCount = (equipment: Equipment, slot: TrainingSlot) => PROGRAM[equipment][slot].length;
 
@@ -159,36 +185,26 @@ export function planForDay(
   profile: Profile,
   key: string,
   missedYesterday: boolean,
-  adapt: { prescription?: Prescription; kcalAdjust?: number; done?: Done } = {},
+  adapt: { slot: TrainingSlot | null; prescription?: Prescription; kcalAdjust?: number },
 ): DayPlan {
-  const date = parseDay(key);
-  const base = WEEK[date.getDay()];
-  const catchUp = adapt.done ? catchUpFor(key, adapt.done, profile.startDate) : null;
-  const slot: { key: DayType; name: string; sub: string } = catchUp
-    ? {
-        key: catchUp.slot,
-        name: SLOT_INFO[catchUp.slot].name,
-        sub: `Catch-up for ${parseDay(catchUp.from).toLocaleDateString(undefined, { weekday: 'long' })}’s missed session`,
-      }
-    : base;
   const kcalAdjust = adapt.kcalAdjust ?? 0;
   const t = nutritionTargets(profile, kcalAdjust);
   const rx = adapt.prescription ?? { mode: 'base' as Mode, why: '' };
-  const isTraining = isSlot(slot.key);
+  const slot = isTrainingDay(key) ? adapt.slot : null;
+  const isTraining = !!slot;
   const quests: Quest[] = [];
 
-  if (slot.key === 'recovery' || slot.key === 'flex') {
+  if (!slot) {
     quests.push(
-      { id: 'steps', kind: 'recovery', title: 'Walk 8,000 steps', detail: 'Easy pace — helps appetite and recovery', stat: 'AGI', xp: 20 },
-      { id: 'hang', kind: 'recovery', title: 'Dead Hang', detail: '3 × 30–45s · decompresses spine, builds grip for pull-ups', stat: 'STR', xp: 15, focus: 'Lats' },
-      { id: 'mobility', kind: 'recovery', title: 'Mobility Flow', detail: '10 min · thoracic, hips, shoulders (posture = wider look)', stat: 'AGI', xp: 15 },
+      { id: 'walk', kind: 'recovery', title: 'Light Walk', detail: '20–30 min outside · easy pace', stat: 'AGI', xp: 15 },
+      { id: 'mobility', kind: 'recovery', title: 'Mobility Flow', detail: '10 min · hips, thoracic spine, shoulders', stat: 'AGI', xp: 15 },
     );
-  } else if (slot.key === 'rest') {
-    quests.push({ id: 'walk', kind: 'recovery', title: 'Light Walk', detail: '20 min outside', stat: 'AGI', xp: 15 });
-  } else if (isSlot(slot.key)) {
-    PROGRAM[profile.equipment][slot.key].forEach(([title, base, focus]) => {
+  } else {
+    // Legs days build AGI (lower-body power); push and pull build STR.
+    const stat: Stat = slot.startsWith('legs') ? 'AGI' : 'STR';
+    PROGRAM[profile.equipment][slot].forEach(([title, base, focus]) => {
       const { detail, cue } = adaptExercise(base, rx.mode, profile.equipment === 'home');
-      quests.push({ id: `ex-${slug(title)}`, kind: 'training', title, detail, focus, cue, stat: 'STR', xp: 15 });
+      quests.push({ id: `ex-${slug(title)}`, kind: 'training', title, detail, focus, cue, stat, xp: 15 });
     });
   }
 
@@ -217,10 +233,10 @@ export function planForDay(
   }
 
   return {
-    dayName: slot.name,
-    subtitle: slot.sub,
+    dayName: slot ? SLOT_INFO[slot].name : 'Rest Day',
+    subtitle: slot ? SLOT_INFO[slot].sub : 'Gym closed · eat, sleep, grow',
     isTraining,
-    slot: isTraining ? (slot.key as TrainingSlot) : null,
+    slot,
     mode: isTraining ? rx.mode : 'base',
     note: isTraining ? rx.why : '',
     quests,

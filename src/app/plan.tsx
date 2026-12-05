@@ -36,8 +36,8 @@ export default function PlanRoute() {
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={styles.intro}>
-          Four sessions a week, upper and lower body twice each. Sunday is always rest. If you miss a session, Saturday
-          becomes its catch-up day.
+          Push, Pull, Legs, twice through, Monday to Saturday. Sunday is always rest. The workouts run in order, so if you
+          miss a day, the next training day gives you the session you missed.
         </Text>
 
         {week?.days.map((d) => (d.plan.isTraining ? <TrainingDay key={d.key} day={d} /> : <OffDay key={d.key} day={d} />))}
@@ -75,7 +75,7 @@ function OffDay({ day }: { day: WeekDay }) {
       <View style={{ flex: 1 }}>
         <Label style={{ color: today ? colors.gold : colors.muted }}>{today ? `${weekday(day.key)} · Today` : weekday(day.key)}</Label>
         <Text style={styles.offName}>{day.plan.dayName}</Text>
-        <Text style={styles.sub}>{day.flex ? 'Recovery, or a catch-up if you miss a session' : day.plan.subtitle}</Text>
+        <Text style={styles.sub}>{day.plan.subtitle}</Text>
       </View>
       <Text style={styles.date}>{shortDate(day.key)}</Text>
     </View>

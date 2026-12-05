@@ -11,7 +11,7 @@
 import { addDays, parseDay } from './game';
 
 export type Feel = 'easy' | 'right' | 'hard';
-export type TrainingSlot = 'upperA' | 'lowerA' | 'upperB' | 'lowerB';
+export type TrainingSlot = 'pushA' | 'pullA' | 'legsA' | 'pushB' | 'pullB' | 'legsB';
 
 export type AdaptiveData = {
   feel: Record<string, Feel>; // dayKey -> how the training session felt
