@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { ReactNode, useEffect, useState } from 'react';
+import { Children, Fragment, ReactNode, useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { colors, fonts, glow, radius, space } from '../lib/theme';
 
@@ -71,6 +71,21 @@ export function Bar({ value, color = colors.primary, height = 8 }: { value: numb
   );
 }
 
+/** iOS-style inset grouped surface: one quiet slab, hairlines between rows. */
+export function Group({ children, style, inset = 56 }: { children: ReactNode; style?: ViewStyle; inset?: number }) {
+  const items = Children.toArray(children).filter(Boolean);
+  return (
+    <View style={[styles.group, style]}>
+      {items.map((child, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <View style={[styles.groupRule, { marginLeft: inset }]} /> : null}
+          {child}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
 export function Mono({ children, style }: { children: ReactNode; style?: TextStyle | TextStyle[] }) {
   return <Text style={[styles.mono, style]}>{children}</Text>;
 }
@@ -121,6 +136,14 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
 }
 
 const styles = StyleSheet.create({
+  group: {
+    backgroundColor: colors.slab,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    overflow: 'hidden',
+  },
+  groupRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
   panelOuter: { borderRadius: radius.md },
   panelBorder: { borderRadius: radius.md, padding: 1 },
   panelInner: { backgroundColor: 'rgba(10,13,24,0.96)', borderRadius: radius.md - 1, padding: space.lg },

@@ -1,8 +1,8 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Bar, Label, Mono, Panel } from '../components/ui';
+import { Bar, Group, Panel } from '../components/ui';
 import { STATS, STAT_LABEL, Stat, bmi, nextRank, rankFor, statValue } from '../lib/game';
 import { useStore } from '../lib/store';
-import { colors, glow, space } from '../lib/theme';
+import { colors, glow, space, type } from '../lib/theme';
 
 const STAT_COLOR: Record<Stat, string> = {
   STR: colors.danger,
@@ -12,10 +12,10 @@ const STAT_COLOR: Record<Stat, string> = {
 };
 
 const STAT_HINT: Record<Stat, string> = {
-  STR: 'Lifting & training quests',
-  AGI: 'Steps, walks, mobility',
-  VIT: 'Sleep & hydration',
-  DIS: 'Hitting food targets, penalties',
+  STR: 'Lifting and training quests',
+  AGI: 'Steps, walks and mobility',
+  VIT: 'Sleep and hydration',
+  DIS: 'Hitting food targets and penalties',
 };
 
 export function StatusScreen() {
@@ -24,91 +24,162 @@ export function StatusScreen() {
   const rank = rankFor(s.level.level);
   const nr = nextRank(s.level.level);
   const maxStat = Math.max(...STATS.map((k) => statValue(s.statXp[k])), 20);
+  const levelsToNext = nr ? nr.minLevel - s.level.level : 0;
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <Label>[ Status Window ]</Label>
-      <Text style={styles.title}>STATUS</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        Status
+      </Text>
 
-      <Panel title="PLAYER" style={{ marginTop: space.lg }}>
-        <Row k="Name" v={s.profile.name || 'Hunter'} />
-        <Row k="Level" v={String(s.level.level)} accent />
-        <Row k="Rank" v={`${rank.rank} · ${rank.title}`} accent />
-        <Row k="Class" v="V-Taper Builder" />
-        <Row k="Total XP" v={s.xp.toLocaleString()} />
-        <Row k="Streak" v={`${s.streak} days`} />
-        <Row k="Quests cleared" v={String(s.cleared.length)} />
-        {nr ? (
-          <View style={{ marginTop: space.md }}>
-            <Label>
-              Next rank {nr.rank} at LV.{nr.minLevel}
-            </Label>
-            <View style={{ marginTop: 6 }}>
-              <Bar value={(s.level.level - rank.minLevel) / (nr.minLevel - rank.minLevel)} color={colors.gold} />
+      {/* Hero: the rank seal */}
+      <Panel accent={colors.gold} style={{ marginTop: space.lg }}>
+        <View style={styles.hero}>
+          <View style={styles.sealWrap} accessible accessibilityLabel={`Rank ${rank.rank}`}>
+            <View style={[styles.sealOuter, glow(colors.gold, 0.55)]}>
+              <View style={styles.sealInner}>
+                <Text style={styles.sealLetter}>{rank.rank}</Text>
+              </View>
             </View>
           </View>
-        ) : null}
-      </Panel>
-
-      <Panel title="ATTRIBUTES" style={{ marginTop: space.lg }}>
-        <View style={{ gap: space.lg }}>
-          {STATS.map((k) => {
-            const v = statValue(s.statXp[k]);
-            return (
-              <View key={k}>
-                <View style={styles.statHead}>
-                  <View style={[styles.statTag, { borderColor: STAT_COLOR[k] }, glow(STAT_COLOR[k], 0.4)]}>
-                    <Mono style={{ color: STAT_COLOR[k], fontWeight: '800', fontSize: 12 }}>{k}</Mono>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.statName}>{STAT_LABEL[k]}</Text>
-                    <Text style={styles.statHint}>{STAT_HINT[k]}</Text>
-                  </View>
-                  <Mono style={styles.statVal}>{v}</Mono>
-                </View>
-                <View style={{ marginTop: 8 }}>
-                  <Bar value={v / (maxStat * 1.15)} color={STAT_COLOR[k]} height={6} />
-                </View>
-              </View>
-            );
-          })}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.kicker}>Rank {rank.rank}</Text>
+            <Text style={styles.rankTitle}>{rank.title}</Text>
+            <Text style={styles.heroSub}>
+              Level {s.level.level}, {s.profile.name || 'Hunter'}
+            </Text>
+          </View>
         </View>
+        {nr ? (
+          <View style={{ marginTop: space.lg }}>
+            <Bar value={(s.level.level - rank.minLevel) / (nr.minLevel - rank.minLevel)} color={colors.gold} height={4} />
+            <Text style={styles.nextRank}>
+              {levelsToNext === 1 ? '1 level' : `${levelsToNext} levels`} to Rank {nr.rank}, {nr.title}
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.nextRank}>Highest rank reached.</Text>
+        )}
       </Panel>
 
-      <Panel title="BODY" accent={colors.violet} style={{ marginTop: space.lg }}>
+      <View style={styles.statStrip}>
+        <Stat2 value={s.xp.toLocaleString()} label="Total XP" />
+        <Stat2 value={String(s.streak)} label="Day streak" />
+        <Stat2 value={String(s.cleared.length)} label="Days cleared" />
+      </View>
+
+      <Text style={styles.section} accessibilityRole="header">
+        Attributes
+      </Text>
+      <Group>
+        {STATS.map((k) => {
+          const v = statValue(s.statXp[k]);
+          return (
+            <View key={k} style={styles.attr} accessible accessibilityLabel={`${STAT_LABEL[k]}, ${v}. ${STAT_HINT[k]}`}>
+              <View style={[styles.attrTag, { backgroundColor: `${STAT_COLOR[k]}1F` }]}>
+                <Text style={[styles.attrCode, { color: STAT_COLOR[k] }]}>{k}</Text>
+              </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <View style={styles.attrHead}>
+                  <Text style={styles.attrName}>{STAT_LABEL[k]}</Text>
+                  <Text style={styles.attrVal}>{v}</Text>
+                </View>
+                <Bar value={v / (maxStat * 1.15)} color={STAT_COLOR[k]} height={4} />
+                <Text style={styles.attrHint}>{STAT_HINT[k]}</Text>
+              </View>
+            </View>
+          );
+        })}
+      </Group>
+
+      <Text style={styles.section} accessibilityRole="header">
+        Profile
+      </Text>
+      <Group inset={16}>
+        <Row k="Class" v="V-Taper Builder" />
+        <Row k="Goal" v="Lean bulk" />
         <Row k="Height" v={`${s.profile.heightCm} cm`} />
         <Row k="Weight" v={`${s.profile.weightKg} kg`} />
         <Row k="BMI" v={bmi(s.profile).toFixed(1)} />
-        <Row k="Goal" v="Lean bulk · V-taper" />
-      </Panel>
+      </Group>
     </ScrollView>
   );
 }
 
-function Row({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
+function Stat2({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
   return (
     <View style={styles.row}>
-      <Label>{k}</Label>
-      <Mono style={accent ? [styles.rowV, { color: colors.primary }] : styles.rowV}>{v}</Mono>
+      <Text style={styles.rowK}>{k}</Text>
+      <Text style={styles.rowV}>{v}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { padding: space.lg, paddingBottom: 140 },
-  title: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 6, marginTop: 4 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 9,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+  scroll: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 140 },
+  title: { ...type.display, color: colors.text },
+
+  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  sealWrap: { width: 92, height: 92, alignItems: 'center', justifyContent: 'center' },
+  sealOuter: {
+    width: 64,
+    height: 64,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.gold,
+    padding: 5,
+    transform: [{ rotate: '45deg' }],
   },
-  rowV: { fontSize: 14, fontWeight: '700' },
-  statHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  statTag: { width: 44, height: 30, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  statName: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  statHint: { color: colors.muted, fontSize: 12 },
-  statVal: { fontSize: 24, fontWeight: '800' },
+  sealInner: {
+    flex: 1,
+    borderRadius: 9,
+    backgroundColor: `${colors.gold}1A`,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: `${colors.gold}80`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sealLetter: { fontSize: 32, fontWeight: '800', color: colors.gold, transform: [{ rotate: '-45deg' }] },
+  kicker: { ...type.section, fontWeight: '700', color: colors.gold },
+  rankTitle: { ...type.display, fontSize: 30, color: colors.text, marginTop: 2 },
+  heroSub: { ...type.sub, color: colors.textDim, marginTop: 2 },
+  nextRank: { ...type.sub, color: colors.muted, marginTop: space.sm },
+
+  statStrip: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
+  stat: {
+    flex: 1,
+    paddingVertical: space.md,
+    paddingHorizontal: space.md,
+    borderRadius: 16,
+    backgroundColor: colors.slab,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
+  statValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, color: colors.text, ...type.num },
+  statLabel: { ...type.sub, fontSize: 12, color: colors.muted, marginTop: 2 },
+
+  section: { ...type.section, fontSize: 15, fontWeight: '700', color: colors.textDim, marginTop: space.xl, marginBottom: space.sm, paddingHorizontal: 4 },
+
+  attr: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: 14, paddingHorizontal: space.lg },
+  attrTag: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  attrCode: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  attrHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  attrName: { ...type.body, color: colors.text },
+  attrVal: { fontSize: 20, fontWeight: '800', color: colors.text, ...type.num },
+  attrHint: { ...type.sub, fontSize: 12, color: colors.muted },
+
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingHorizontal: space.lg },
+  rowK: { ...type.body, fontWeight: '500', color: colors.textDim },
+  rowV: { ...type.body, color: colors.text, ...type.num },
 });

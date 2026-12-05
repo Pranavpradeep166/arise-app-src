@@ -15,7 +15,9 @@ export const colors = {
   danger: '#FF4D6D',
   text: '#E8EEFF',
   textDim: '#A7B3D1',
-  muted: '#64739A',
+  muted: '#7D8BB0', // 4.9:1 on surface (was 3.9:1)
+  hairline: 'rgba(160,180,230,0.10)',
+  slab: '#0B0F1D', // grouped-list surface
 } as const;
 
 export const fonts = {
@@ -32,3 +34,13 @@ export const glow = (color: string = colors.primary, strength = 0.55) => ({
   shadowRadius: 14,
   shadowOffset: { width: 0, height: 0 },
 });
+
+/** Type scale for the refined screens: SF Pro on iOS, tabular figures for anything that counts. */
+export const type = {
+  display: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
+  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
+  body: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
+  sub: { fontSize: 13, fontWeight: '500', lineHeight: 18 },
+  section: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
+  num: { fontVariant: ['tabular-nums'] },
+} as const;
