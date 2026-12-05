@@ -9,6 +9,7 @@ import { useStore } from '../lib/store';
 import { sfx } from '../lib/sfx';
 import { colors, fonts, space } from '../lib/theme';
 import { RuneRing } from './art';
+import { LottieMoment } from './LottieMoment';
 import { Flourish, Panel } from './ui';
 
 const RAYS = Array.from({ length: 16 }, (_, i) => {
@@ -36,6 +37,8 @@ export function LevelUp({ level, onClose }: { level: number | null; onClose: () 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={`Level up. You reached level ${level}. Tap to continue.`}>
+        {/* The rising-arrow animation behind the panel; Reduce Motion keeps just the drawn burst. */}
+        {reduced ? null : <LottieMoment name="levelup" style={StyleSheet.absoluteFill} />}
         <Animated.View
           style={{
             width: '100%',

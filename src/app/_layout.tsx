@@ -8,11 +8,13 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { AwakenScene } from '../components/AwakenScene';
+import { preloadMoments } from '../components/LottieMoment';
 import { initNotifications } from '../lib/reminders';
 import { StoreProvider } from '../lib/store';
 import { MAX_WIDTH, colors } from '../lib/theme';
 
 initNotifications();
+if (typeof window !== 'undefined') preloadMoments(); // big animations, fetched once in the background
 
 // Transparent navigator background so the abyss backdrop shows through every screen (white by default on web).
 const THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: colors.bg, primary: colors.primary } };
