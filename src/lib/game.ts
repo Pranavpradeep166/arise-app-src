@@ -83,6 +83,7 @@ const RANKS: { rank: Rank; minLevel: number; title: string }[] = [
   { rank: 'E', minLevel: 1, title: 'Awakened' },
 ];
 export const rankFor = (level: number) => RANKS.find((r) => level >= r.minLevel)!;
+export const rankInfo = (rank: Rank) => RANKS.find((r) => r.rank === rank)!;
 export const nextRank = (level: number) => [...RANKS].reverse().find((r) => r.minLevel > level);
 
 /** Displayed stat value: base 10, +1 per 40 stat-XP. */

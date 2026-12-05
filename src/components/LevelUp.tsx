@@ -3,7 +3,9 @@ import { useEffect } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { rankFor } from '../lib/game';
+import { rankInfo } from '../lib/game';
+import { activeTrial } from '../lib/progress';
+import { useStore } from '../lib/store';
 import { sfx } from '../lib/sfx';
 import { colors, fonts, space } from '../lib/theme';
 import { RuneRing } from './art';
@@ -19,6 +21,7 @@ const RAYS = Array.from({ length: 16 }, (_, i) => {
 /** Rare, earned moment: this is where the delight budget goes. Burst, chime and a success haptic together. */
 export function LevelUp({ level, onClose }: { level: number | null; onClose: () => void }) {
   const reduced = useReducedMotion();
+  const s = useStore();
 
   useEffect(() => {
     if (level == null) return;
@@ -27,7 +30,8 @@ export function LevelUp({ level, onClose }: { level: number | null; onClose: () 
   }, [level]);
 
   if (level == null) return null;
-  const rank = rankFor(level);
+  const rank = rankInfo(s.rank.earned);
+  const trial = activeTrial(s.rank, level);
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
@@ -69,7 +73,7 @@ export function LevelUp({ level, onClose }: { level: number | null; onClose: () 
             <Text style={styles.body}>
               Rank {rank.rank}, {rank.title}
             </Text>
-            <Text style={styles.hint}>Every quest you clear makes your stats grow.</Text>
+            <Text style={styles.hint}>{trial ? `Rank trial open: ${trial.task.toLowerCase()} to reach Rank ${trial.to}.` : 'Every quest you clear makes your stats grow.'}</Text>
             <Text style={styles.tap}>Tap to continue</Text>
           </Panel>
         </Animated.View>

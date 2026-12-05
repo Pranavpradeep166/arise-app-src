@@ -5,7 +5,7 @@ import { Avatar, Embers, Radar } from '../components/art';
 import { Bar, Flourish, NeonPath, Panel, PressScale } from '../components/ui';
 import { Achievement, achievements } from '../lib/achievements';
 import { weekStart } from '../lib/checkin';
-import { STATS, STAT_LABEL, addDays, parseDay, rankFor, statValue } from '../lib/game';
+import { STATS, STAT_LABEL, addDays, parseDay, rankInfo, statValue } from '../lib/game';
 import { required } from '../lib/quests';
 import { useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, glow, space, type } from '../lib/theme';
@@ -58,7 +58,7 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
   const week = useWeekPlan();
   if (!s.profile || !plan) return null;
 
-  const rank = rankFor(s.level.level);
+  const rank = rankInfo(s.rank.earned);
   const done = new Set(s.done[s.today] ?? []);
   const must = required(plan.quests); // Mind quests are a bonus and don't count toward the day
   const completed = must.filter((q) => done.has(q.id)).length;
@@ -106,6 +106,7 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
         <Text style={styles.rankLine}>
           Rank {rank.rank}, {rank.title}
         </Text>
+        {s.title ? <Text style={styles.titleLine}>{s.title}</Text> : null}
       </View>
 
       <View style={styles.levelRow}>
@@ -276,6 +277,7 @@ function Trophy({ a }: { a: Achievement }) {
 }
 
 const styles = StyleSheet.create({
+  titleLine: { fontFamily: fonts.displayRegular, fontSize: 13, letterSpacing: 1, color: colors.gold, marginTop: 4 },
   art: { position: 'absolute', top: 0, left: 0, right: 0, height: 540 },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 140 },
   topRow: { flexDirection: 'row', alignItems: 'center' },

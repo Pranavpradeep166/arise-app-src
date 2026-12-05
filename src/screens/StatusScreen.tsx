@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Emblem } from '../components/art';
 import { Bar, Chip, Group, Panel, PressScale } from '../components/ui';
-import { FOCUS_INFO, GOAL_INFO, STATS, STAT_LABEL, Stat, bmi, classFor, nextRank, rankFor, statValue } from '../lib/game';
+import { FOCUS_INFO, GOAL_INFO, STATS, STAT_LABEL, Stat, bmi, classFor, rankInfo, statValue } from '../lib/game';
+import { RANK_ORDER, TRIALS } from '../lib/progress';
+import { nextRankLine } from '../components/Motivation';
 import { Reminders } from '../lib/reminders';
 import { useStore } from '../lib/store';
 import { AI_MODEL_LABEL, AiModel } from '../lib/system';
@@ -27,10 +29,13 @@ const STAT_HINT: Record<Stat, string> = {
 export function StatusScreen() {
   const s = useStore();
   if (!s.profile) return null;
-  const rank = rankFor(s.level.level);
-  const nr = nextRank(s.level.level);
+  // Your rank is earned through trials; your level only opens the next one.
+  const rank = rankInfo(s.rank.earned);
+  const nextCode = RANK_ORDER[RANK_ORDER.indexOf(rank.rank) + 1];
+  const nr = nextCode ? rankInfo(nextCode) : undefined;
+  const trialLine = nextRankLine(s);
   const maxStat = Math.max(...STATS.map((k) => statValue(s.statXp[k])), 20);
-  const levelsToNext = nr ? nr.minLevel - s.level.level : 0;
+  const levelsToNext = nr ? Math.max(0, nr.minLevel - s.level.level) : 0;
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -48,19 +53,35 @@ export function StatusScreen() {
             <Text style={styles.heroSub}>
               Level {s.level.level}, {s.profile.name || 'Hunter'}
             </Text>
+            {s.title ? <Text style={styles.heroTitle}>{s.title}</Text> : null}
           </View>
         </View>
         {nr ? (
           <View style={{ marginTop: space.lg }}>
-            <Bar value={(s.level.level - rank.minLevel) / (nr.minLevel - rank.minLevel)} color={colors.gold} height={4} />
+            <Bar value={Math.min(1, (s.level.level - rank.minLevel) / (nr.minLevel - rank.minLevel))} color={colors.gold} height={4} />
             <Text style={styles.nextRank}>
-              {levelsToNext === 1 ? '1 level' : `${levelsToNext} levels`} to Rank {nr.rank}, {nr.title}
+              {trialLine ??
+                `${levelsToNext === 1 ? '1 level' : `${levelsToNext} levels`} to the ${TRIALS[nr.rank as keyof typeof TRIALS].name.toLowerCase()} for Rank ${nr.rank}, ${nr.title}`}
             </Text>
           </View>
         ) : (
           <Text style={styles.nextRank}>Highest rank reached.</Text>
         )}
       </Panel>
+
+      {s.titles.length ? (
+        <>
+          <Text style={styles.section} accessibilityRole="header">
+            Title
+          </Text>
+          <View style={styles.titleChips} accessibilityRole="radiogroup">
+            <Chip label="None" active={!s.title} onPress={() => s.setTitle(null)} />
+            {s.titles.map((t) => (
+              <Chip key={t} label={t} active={s.title === t} onPress={() => s.setTitle(t)} />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <View style={styles.statStrip}>
         <Stat2 value={s.xp.toLocaleString()} label="Total XP" />
@@ -181,6 +202,8 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 const styles = StyleSheet.create({
+  heroTitle: { fontFamily: fonts.displayRegular, fontSize: 13, letterSpacing: 1, color: colors.gold, marginTop: 4 },
+  titleChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 140 },
   title: { ...type.display, color: colors.text },
 

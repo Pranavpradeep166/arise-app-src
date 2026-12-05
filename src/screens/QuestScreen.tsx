@@ -1,3 +1,4 @@
+import { DailyChest, RecordModal, SetLogger, StreakFlame, TrialCard } from '../components/Motivation';
 import { SystemBriefing } from '../components/SystemBriefing';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
@@ -7,11 +8,12 @@ import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 import { ExerciseList } from '../components/ExerciseList';
 import { Flourish, Group, NeonPath, Panel, PressScale } from '../components/ui';
-import { Feel } from '../lib/adaptive';
+import { Feel, Mode } from '../lib/adaptive';
+import { LiftSession, setScore, suggestSets } from '../lib/progress';
 import { parseDay } from '../lib/game';
 import { Quest, QuestKind, required } from '../lib/quests';
 import { sfx } from '../lib/sfx';
-import { DAY_CLEAR_BONUS, useStore, useTodayPlan, useWeekPlan } from '../lib/store';
+import { DAY_CLEAR_BONUS, Record_, useStore, useTodayPlan, useWeekPlan } from '../lib/store';
 import { colors, fonts, space, type } from '../lib/theme';
 
 const SECTION: { kind: QuestKind; title: string; accent: string }[] = [
@@ -29,6 +31,8 @@ export function QuestScreen() {
   const week = useWeekPlan();
   // Which quest just earned XP; the key re-triggers the pop animation on every completion.
   const [pop, setPop] = useState<{ id: string; key: number } | null>(null);
+  const [logging, setLogging] = useState<string | null>(null); // training quest whose sets are open
+  const [record, setRecord] = useState<Record_ | null>(null);
   if (!plan || !s.profile) return null;
 
   const done = new Set(s.done[s.today] ?? []);
@@ -93,8 +97,11 @@ export function QuestScreen() {
           {cleared ? `+${DAY_CLEAR_BONUS} XP bonus earned` : `Clear every quest for +${DAY_CLEAR_BONUS} XP · Mind is a bonus`}
         </Text>
         {s.missedYesterday && !cleared ? <Text style={styles.warning}>You missed yesterday, so a penalty quest was added.</Text> : null}
+        <StreakFlame />
       </Panel>
 
+      <DailyChest />
+      <TrialCard />
       <SystemBriefing />
 
       {!plan.isTraining && week?.next ? (
@@ -123,7 +130,25 @@ export function QuestScreen() {
             </View>
             <Group>
               {qs.map((q) => (
-                <QuestRow key={q.id} quest={q} done={done.has(q.id)} accent={accent} onPress={() => toggle(q)} popKey={pop?.id === q.id ? pop.key : null} />
+                <View key={q.id}>
+                  <QuestRow quest={q} done={done.has(q.id)} accent={accent} onPress={() => toggle(q)} popKey={pop?.id === q.id ? pop.key : null} target={kind === 'training' ? targetFor(s.lifts[q.id], s.today, q.detail, plan.mode) : undefined} />
+                  {kind === 'training' ? (
+                    <>
+                      <PressScale
+                        onPress={() => setLogging(logging === q.id ? null : q.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: logging === q.id }}
+                        accessibilityLabel={`Log sets for ${q.title}`}
+                        style={styles.logLink}
+                      >
+                        <Text style={styles.logLinkText}>
+                          {logging === q.id ? 'Hide sets' : s.lifts[q.id]?.some((x) => x.date === s.today) ? 'Sets logged · edit' : 'Log sets'}
+                        </Text>
+                      </PressScale>
+                      {logging === q.id ? <SetLogger quest={q} mode={plan.mode} allQuests={plan.quests} onRecord={setRecord} /> : null}
+                    </>
+                  ) : null}
+                </View>
               ))}
             </Group>
             {kind === 'mind' ? (
@@ -136,6 +161,7 @@ export function QuestScreen() {
         );
       })}
 
+      <RecordModal record={record} onClose={() => setRecord(null)} />
       <View style={{ marginTop: space.xxl }}>
         <Flourish width={180} />
         <Text style={styles.footer}>Consistency beats intensity.</Text>
@@ -194,7 +220,15 @@ function XpPop({ xp, color }: { xp: number; color: string }) {
   );
 }
 
-function QuestRow({ quest, done, accent, onPress, popKey }: { quest: Quest; done: boolean; accent: string; onPress: () => void; popKey: number | null }) {
+/** "Target 62.5 kg × 8" from the last logged session and today's mode, or nothing before the first log. */
+function targetFor(history: LiftSession[] | undefined, today: string, detail: string, mode: Mode) {
+  const last = [...(history ?? [])].reverse().find((h) => h.date !== today);
+  if (!last) return undefined;
+  const top = suggestSets(last.sets, detail, mode).sets.reduce((a, b) => (setScore(b) > setScore(a) ? b : a));
+  return top.kg ? `Target ${+top.kg.toFixed(2)} kg × ${top.reps}` : `Target ${top.reps} reps`;
+}
+
+function QuestRow({ quest, done, accent, onPress, popKey, target }: { quest: Quest; done: boolean; accent: string; onPress: () => void; popKey: number | null; target?: string }) {
   return (
     <PressScale
       onPress={onPress}
@@ -210,7 +244,7 @@ function QuestRow({ quest, done, accent, onPress, popKey }: { quest: Quest; done
         <Text style={[styles.rowTitle, done && styles.rowTitleDone]}>{quest.title}</Text>
         <Text style={styles.rowDetail}>{quest.detail}</Text>
         {quest.focus ? <Text style={[styles.focus, { color: accent }]}>{quest.focus}</Text> : null}
-        {quest.cue && !done ? <Text style={styles.cue}>{quest.cue}</Text> : null}
+        {(quest.cue || target) && !done ? <Text style={styles.cue}>{[target, quest.cue].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       <View style={styles.reward}>
         <Text style={[styles.rowXp, { color: done ? accent : colors.text }]}>+{quest.xp}</Text>
@@ -265,6 +299,8 @@ function RateSession({ feel, onRate }: { feel?: Feel; onRate: (f: Feel) => void 
 }
 
 const styles = StyleSheet.create({
+  logLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginLeft: 58, marginTop: -10, paddingRight: space.md },
+  logLinkText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   skillLink: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   skillLinkText: { fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, color: colors.arcane },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },

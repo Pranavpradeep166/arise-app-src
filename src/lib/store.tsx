@@ -11,6 +11,24 @@ import { sfx } from './sfx';
 import { DEFAULT_REMINDERS, Reminders, applyReminders } from './reminders';
 import { syncPush } from './webpush';
 import { AiSettings, Briefing, DEFAULT_AI, newDeviceId } from './system';
+import {
+  ChestReward,
+  FREEZE_EMPTY,
+  FreezeState,
+  LOGIN_EMPTY,
+  LiftLog,
+  LoginState,
+  RankState,
+  SetLog,
+  applyFreezes,
+  grantWeeklyFreeze,
+  isRecord,
+  setScore,
+  openChest,
+  stepRank,
+  streakWithFreezes,
+} from './progress';
+import { Rank, rankFor } from './game';
 
 const STORAGE_KEY = 'arise:v1';
 /** Copy of the save as it was when the app last opened cleanly: a fallback if the main save is ever damaged. */
@@ -35,7 +53,16 @@ type Data = {
   programSince: string | null;
   ai: AiSettings; // Claude writes the System's messages
   briefing: Briefing | null; // today's briefing, written once a day
+  login: LoginState; // daily chest streak
+  titles: string[]; // titles won from the chest
+  title: string | null; // the one shown under your name
+  freezes: FreezeState;
+  rank: RankState; // the rank you've earned through trials (your level only opens the trial)
+  lifts: LiftLog; // logged sets per exercise
+  records: Record_[];
 };
+
+export type Record_ = { date: string; id: string; title: string; set: SetLog };
 
 export type SavedVerdict = { date: string; tone: string; headline: string; lines: string[] };
 
@@ -54,6 +81,13 @@ const EMPTY: Data = {
   programSince: null,
   ai: DEFAULT_AI,
   briefing: null,
+  login: LOGIN_EMPTY,
+  titles: [],
+  title: null,
+  freezes: FREEZE_EMPTY,
+  rank: { earned: 'E', trialSince: null },
+  lifts: {},
+  records: [],
 };
 
 type Store = Data & {
@@ -63,6 +97,13 @@ type Store = Data & {
   streak: number;
   levelUp: number | null; // set when a level is gained, cleared by the UI
   dismissLevelUp: () => void;
+  rankUp: Rank | null; // set when a trial is cleared, cleared by the UI
+  dismissRankUp: () => void;
+  /** Opens today's chest. Returns what was inside, or null if it was already opened. */
+  openDailyChest: () => ChestReward | null;
+  setTitle: (t: string | null) => void;
+  /** Saves today's sets for a training quest, ticks it, and returns true when it's a personal record. */
+  logSets: (q: Quest, sets: SetLog[], allQuests: Quest[]) => boolean;
   saveProfile: (p: Omit<Profile, 'startDate'>) => void;
   toggleQuest: (q: Quest, allQuests: Quest[]) => void;
   logWeight: (kg: number) => void;
@@ -113,6 +154,13 @@ export function hydrate(raw: unknown, today: string): { data: Data; migrated: bo
       reminders: { ...DEFAULT_REMINDERS, ...saved.reminders },
       programSince: migrated ? today : (saved.programSince ?? null),
       ai: { ...DEFAULT_AI, ...saved.ai, device: saved.ai?.device || newDeviceId() },
+      login: { ...LOGIN_EMPTY, ...saved.login },
+      titles: Array.isArray(saved.titles) ? saved.titles : [],
+      freezes: { ...FREEZE_EMPTY, ...saved.freezes },
+      // Saves from before trials keep the rank their level gave them: nobody is demoted.
+      rank: saved.rank?.earned ? saved.rank : { earned: rankFor(levelFromXp(saved.xp ?? 0).level).rank, trialSince: null },
+      lifts: saved.lifts && typeof saved.lifts === 'object' ? saved.lifts : {},
+      records: Array.isArray(saved.records) ? saved.records : [],
     },
   };
 }
@@ -152,6 +200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(EMPTY);
   const [ready, setReady] = useState(false);
   const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [rankUp, setRankUp] = useState<Rank | null>(null);
   const [recoveredFromBackup, setRecovered] = useState(false);
   const loaded = useRef(false);
 
@@ -195,6 +244,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (loaded.current) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
   }, [data]);
+
+  // Each day: bank this week's streak freeze, and spend freezes on missed days so the streak survives.
+  useEffect(() => {
+    if (!ready || !data.profile) return;
+    setData((d) => {
+      if (!d.profile) return d;
+      const granted = grantWeeklyFreeze(d.freezes, today);
+      const freezes = applyFreezes(granted, new Set(d.cleared), today, d.profile.startDate);
+      return freezes === d.freezes ? d : { ...d, freezes };
+    });
+  }, [ready, today, !!data.profile]);
+
+  // Rank trials: open one when your level reaches a new rank, promote when it's cleared.
+  useEffect(() => {
+    if (!ready || !data.profile) return;
+    const facts = { cleared: new Set(data.cleared), frozen: new Set(data.freezes.used), prDates: data.records.map((r) => r.date), today };
+    const { state, promoted } = stepRank(data.rank, levelFromXp(data.xp).level, facts);
+    if (state === data.rank) return;
+    setData((d) => ({ ...d, rank: state }));
+    if (promoted) setRankUp(promoted);
+  }, [ready, today, data.xp, data.cleared, data.records, data.freezes.used, data.rank, !!data.profile]);
 
   const saveProfile = useCallback((p: Omit<Profile, 'startDate'>) => {
     setData((d) => {
@@ -278,6 +348,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [today],
   );
 
+  const openDailyChest = useCallback(() => {
+    const got = openChest(data.login, today);
+    if (!got) return null;
+    const { reward } = got;
+    setData((d) => {
+      const again = openChest(d.login, today);
+      if (!again) return d;
+      const before = levelFromXp(d.xp).level;
+      const xp = d.xp + again.reward.xp;
+      if (levelFromXp(xp).level > before) setLevelUp(levelFromXp(xp).level);
+      const t = again.reward.title;
+      return { ...d, xp, login: again.state, titles: t && !d.titles.includes(t) ? [...d.titles, t] : d.titles };
+    });
+    return reward;
+  }, [data.login, today]);
+
+  const setTitle = useCallback((title: string | null) => setData((d) => ({ ...d, title })), []);
+
+  const logSets = useCallback(
+    (q: Quest, sets: SetLog[], allQuests: Quest[]) => {
+      const clean = sets.filter((x) => x.reps > 0).map((x) => ({ kg: Math.max(0, x.kg), reps: Math.round(x.reps) }));
+      if (!clean.length) return false;
+      const earlier = (data.lifts[q.id] ?? []).filter((x) => x.date !== today);
+      const record = isRecord(earlier, clean);
+      setData((d) => {
+        const past = (d.lifts[q.id] ?? []).filter((x) => x.date !== today);
+        const best = clean.reduce((a, b) => (setScore(b) > setScore(a) ? b : a));
+        const records = record ? [...d.records.filter((r) => !(r.date === today && r.id === q.id)), { date: today, id: q.id, title: q.title, set: best }].slice(-200) : d.records;
+        return { ...d, records, lifts: { ...d.lifts, [q.id]: [...past, { date: today, sets: clean }].slice(-30) } };
+      });
+      if (!(data.done[today] ?? []).includes(q.id)) toggleQuest(q, allQuests);
+      return record;
+    },
+    [data.lifts, data.done, today, toggleQuest],
+  );
+
   const toggleMute = useCallback(() => setData((d) => ({ ...d, muted: !d.muted })), []);
   useEffect(() => sfx.setMuted(data.muted), [data.muted]);
 
@@ -315,9 +421,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       today,
       level: levelFromXp(data.xp),
-      streak: streak(clearedSet, today),
+      streak: streakWithFreezes(clearedSet, new Set(data.freezes.used), today),
       levelUp,
       dismissLevelUp: () => setLevelUp(null),
+      rankUp,
+      dismissRankUp: () => setRankUp(null),
+      openDailyChest,
+      setTitle,
+      logSets,
       saveProfile,
       toggleQuest,
       logWeight,
@@ -334,7 +445,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importData,
       recoveredFromBackup,
     };
-  }, [data, ready, today, levelUp, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
+  }, [data, ready, today, levelUp, rankUp, openDailyChest, setTitle, logSets, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
