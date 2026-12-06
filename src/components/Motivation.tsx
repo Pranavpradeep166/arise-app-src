@@ -289,6 +289,7 @@ export function RecordModal({ record, onClose }: { record: Record_ | null; onClo
         >
           <Panel title="New Record" accent={colors.gold}>
             <Text style={styles.rankKicker}>{record.title}</Text>
+            {reduced ? null : <LottieMoment name="record" fit="contain" style={styles.recordFx} />}
             <Text style={styles.recordNum}>{fmt(record.set)}</Text>
             <Flourish color={colors.gold} width={200} />
             <Text style={styles.rankSub}>Stronger than you have ever been on this lift.</Text>
@@ -311,6 +312,7 @@ const styles = StyleSheet.create({
   trialName: { ...type.title, color: colors.text },
   trialTask: { ...type.sub, color: colors.textDim, marginTop: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(7,5,13,0.86)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  recordFx: { width: 96, height: 96, alignSelf: 'center', marginTop: space.sm },
   badgeFx: { position: 'absolute', width: 300, height: 300 },
   rankKicker: { fontFamily: fonts.displayRegular, fontSize: 13, letterSpacing: 1.2, color: colors.gold, textAlign: 'center' },
   rankTitle: { fontFamily: fonts.displayHeavy, fontSize: 40, color: colors.text, textAlign: 'center' },

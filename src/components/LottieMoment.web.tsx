@@ -2,7 +2,7 @@
 import { createElement, useEffect, useRef } from 'react';
 import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 
-export type MomentName = 'levelup' | 'badge';
+export type MomentName = 'levelup' | 'badge' | 'record';
 const url = (name: MomentName) => `/lottie/${name}.json`;
 
 export function LottieMoment({ name, style, fit = 'cover' }: { name: MomentName; style?: StyleProp<ViewStyle>; fit?: 'cover' | 'contain' }) {
@@ -30,7 +30,7 @@ export function LottieMoment({ name, style, fit = 'cover' }: { name: MomentName;
 }
 
 /** Fetches the files once in the background, so the first level-up plays without waiting. */
-export function preloadMoments(names: MomentName[] = ['levelup', 'badge']) {
+export function preloadMoments(names: MomentName[] = ['levelup', 'badge', 'record']) {
   const go = () => names.forEach((n) => fetch(url(n)).catch(() => {}));
   const w = window as unknown as { requestIdleCallback?: (cb: () => void) => void };
   if (w.requestIdleCallback) w.requestIdleCallback(go);

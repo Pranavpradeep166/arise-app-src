@@ -5,7 +5,7 @@ import { StyleProp, ViewStyle } from 'react-native';
 
 const BASE = 'https://arise-app.arise-push.workers.dev/lottie/';
 
-export type MomentName = 'levelup' | 'badge';
+export type MomentName = 'levelup' | 'badge' | 'record';
 
 export function LottieMoment({ name, style, fit = 'cover' }: { name: MomentName; style?: StyleProp<ViewStyle>; fit?: 'cover' | 'contain' }) {
   return <LottieView source={{ uri: `${BASE}${name}.json` }} autoPlay loop={false} resizeMode={fit} style={style} />;
