@@ -71,12 +71,12 @@ export function QuestScreen() {
           ? `May strike between ${clock(EMERGENCY_FROM)} and ${clock(EMERGENCY_UNTIL)}`
           : 'Quiet for today';
   const tiles: Tile[] = [
-    { key: 'training', icon: 'strength', label: 'Strength', ...count(['training']), accent: colors.primary },
-    { key: 'mind', icon: 'mind', label: 'Intelligence', ...count(['mind']), accent: colors.arcane },
+    { key: 'training', icon: 'strength', label: 'Strength', ...count(['training']), note: 'Rest day', accent: colors.primary },
+    { key: 'mind', icon: 'mind', label: 'Intelligence', ...count(['mind']), note: 'No study today', accent: colors.arcane },
     { key: 'habits', icon: 'discipline', label: 'Discipline', done: s.habits.filter((h) => ticked.has(h.id)).length, total: s.habits.length, accent: colors.gold },
-    { key: plan.quests.some((q) => q.kind === 'recovery') ? 'recovery' : 'nutrition', icon: 'fuel', label: 'Fuel & Recovery', ...count(['recovery', 'nutrition']), accent: colors.azure },
+    { key: plan.quests.some((q) => q.kind === 'recovery') ? 'recovery' : 'nutrition', icon: 'fuel', label: 'Fuel & Recovery', ...count(['recovery', 'nutrition']), note: 'Nothing today', accent: colors.azure },
     { key: 'emergency', icon: 'emergency', label: 'Emergency Quests', done: 0, total: 0, note: emNote, accent: colors.danger, wide: true },
-  ].filter((t) => t.total > 0 || t.key === 'emergency') as Tile[];
+  ] as Tile[]; // always all five, so the grid stays even (Strength shows "Rest day" on Sunday)
   const jump = (key: string) => {
     const node = nodes.current[key];
     const inner = scroller.current?.getInnerViewNode();

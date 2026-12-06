@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { colors, fonts, space, type } from '../lib/theme';
-import { Bar, NeonPath, PressScale, chamfer } from './ui';
+import { NeonPath, PressScale, chamfer } from './ui';
 
 export type TileIcon = 'strength' | 'mind' | 'discipline' | 'fuel' | 'emergency';
 
@@ -85,7 +85,9 @@ function TileCard({ tile, onPress }: { tile: Tile; onPress: () => void }) {
         <View onLayout={onLayout} style={[styles.tile, tile.wide && styles.tileWide]}>
           {size.w > 0 ? (
             <Svg width={size.w} height={size.h} style={StyleSheet.absoluteFill}>
-              <NeonPath d={chamfer(size.w, size.h, 12, 1.5)} color={accent} fill={`${accent}14`} width={1.3} />
+              {/* Solid base so the background art never shows through, then a soft tint of the accent. */}
+              <Path d={chamfer(size.w, size.h, 12, 1.5)} fill={colors.bgRaised} fillOpacity={0.96} />
+              <NeonPath d={chamfer(size.w, size.h, 12, 1.5)} color={accent} fill={`${accent}12`} width={1.3} />
             </Svg>
           ) : null}
           <View style={tile.wide ? styles.tileTop : styles.tileCol}>
@@ -97,11 +99,11 @@ function TileCard({ tile, onPress }: { tile: Tile; onPress: () => void }) {
               <Text style={styles.count}>{tile.total ? `${tile.done}/${tile.total}` : tile.note}</Text>
             </View>
           </View>
-          {tile.total ? (
-            <View style={{ marginTop: space.md }}>
-              <Bar value={tile.done / tile.total} color={accent} height={5} />
+          {tile.wide ? null : (
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${tile.total ? Math.max(0, Math.min(1, tile.done / tile.total)) * 100 : 0}%`, backgroundColor: accent }]} />
             </View>
-          ) : null}
+          )}
         </View>
       </PressScale>
     </View>
@@ -129,8 +131,10 @@ const styles = StyleSheet.create({
   tileWrap: { width: '100%' },
   half: { width: '48.5%' },
   wide: { width: '100%' },
-  tile: { minHeight: 108, padding: space.md, justifyContent: 'space-between' },
-  tileWide: { minHeight: 84 },
+  tile: { height: 132, padding: space.md, justifyContent: 'space-between' },
+  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3 },
+  tileWide: { height: 84, justifyContent: 'center' },
   tileTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   tileCol: { gap: space.sm },
   label: {
