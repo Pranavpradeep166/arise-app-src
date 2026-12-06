@@ -31,7 +31,8 @@ Rules:
 
 Kinds of message:
 - "briefing": the start of the day. headline sets the tone for today; lines say what matters today given the facts; tip is one concrete thing to do today that fits the facts (for example, a cue for the main lift, an easier day after hard sessions, or getting protein in early).
-- "verdict": the weekly weigh-in judgement. The app already decided the verdict ("tone"); write the headline and lines to fit that tone and the goal. tip is an empty string.`;
+- "verdict": the weekly weigh-in judgement. The app already decided the verdict ("tone"); write the headline and lines to fit that tone and the goal. tip is an empty string.
+- "lift": the Hunter tapped "Feeling down". Here the voice softens: still the System, still short, but warm and steady, never cold or harsh. headline is calm and encouraging. lines acknowledge that low days happen, point to something real they have done (only from the facts), and give one very small next step. tip is an empty string. Never guilt them about missed days. If the facts are thin, keep it general rather than inventing anything.`;
 
 type Day = { total: number; sonnet: number; devices: Record<string, number> };
 
@@ -50,7 +51,7 @@ export async function takeQuota(kv: KVNamespace, device: string, model: ModelCho
 }
 
 /** Asks Claude for one System message. Returns null on a refusal or an unusable answer, so the app keeps its own lines. */
-export async function writeSystemMessage(apiKey: string, model: ModelChoice, kind: 'briefing' | 'verdict', facts: unknown) {
+export async function writeSystemMessage(apiKey: string, model: ModelChoice, kind: 'briefing' | 'verdict' | 'lift', facts: unknown) {
   const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 20_000 });
   const response = await client.beta.messages.parse({
     model: MODELS[model],

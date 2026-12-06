@@ -98,7 +98,7 @@ async function handleAi(env: Env, input: any): Promise<[number, unknown]> {
   const kind = input?.kind;
   const model: ModelChoice = input?.model === 'sonnet' ? 'sonnet' : 'haiku';
   const device = typeof input?.device === 'string' ? input.device.slice(0, 64) : '';
-  if (kind !== 'briefing' && kind !== 'verdict') return [400, { error: 'Unknown kind' }];
+  if (kind !== 'briefing' && kind !== 'verdict' && kind !== 'lift') return [400, { error: 'Unknown kind' }];
   if (!/^[a-z0-9-]{8,64}$/i.test(device)) return [400, { error: 'Missing device id' }];
   const today = new Date().toISOString().slice(0, 10);
   const limited = await takeQuota(env.SUBS, device, model, today);

@@ -2,7 +2,7 @@
 // schedule goes to a small server (server/) that sends each reminder at the right minute.
 // On iPhone this needs iOS 16.4+ and ARISE opened from the Home Screen, not from Safari.
 import { Platform } from 'react-native';
-import { Reminders, pushJobs, trialJob } from './reminders';
+import { PushJob, Reminders, pushJobs, trialJob } from './reminders';
 
 import { SERVER } from './server';
 const VAPID_PUBLIC = 'BA2PLlu_kd9Qhi6JXNgYpVtQplI-d7Y4S1ZraXGIzr3i1_lcvXNoavaYIETx8O07r2h6PfLmRHlNfA_E7shhvu4';
@@ -42,6 +42,12 @@ async function post(path: string, body: unknown) {
   return res.json();
 }
 
+// One-off pushes the app adds on top of your reminders (Emergency Quests). Sent with every schedule update.
+let extraJobs: (PushJob & { date: string })[] = [];
+export const setExtraJobs = (jobs: (PushJob & { date: string })[]) => {
+  extraJobs = jobs;
+};
+
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Calcutta';
 
 /** Asks for permission (must run from a tap), subscribes, and sends the schedule. */
@@ -53,7 +59,7 @@ export async function enablePush(r: Reminders, weekdays?: number[]): Promise<Pus
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) }));
-  await post('/subscribe', { subscription: sub.toJSON(), jobs: pushJobs(r, weekdays), tz: tz() });
+  await post('/subscribe', { subscription: sub.toJSON(), jobs: [...pushJobs(r, weekdays), ...extraJobs], tz: tz() });
   return 'on';
 }
 
@@ -62,7 +68,7 @@ export async function syncPush(r: Reminders, weekdays?: number[]): Promise<numbe
   if (!isWeb || !SERVER) return null;
   const sub = await (await registration())?.pushManager.getSubscription();
   if (!sub) return null;
-  const jobs = pushJobs(r, weekdays);
+  const jobs = [...pushJobs(r, weekdays), ...extraJobs];
   await post('/subscribe', { subscription: sub.toJSON(), jobs, tz: tz() });
   return jobs.length;
 }
@@ -73,7 +79,7 @@ export async function testScheduledPush(r: Reminders, weekdays?: number[]) {
   const sub = await (await registration())?.pushManager.getSubscription();
   if (!sub) throw new Error('Not subscribed');
   const trial = trialJob();
-  await post('/subscribe', { subscription: sub.toJSON(), jobs: [...pushJobs(r, weekdays), trial], tz: tz() });
+  await post('/subscribe', { subscription: sub.toJSON(), jobs: [...pushJobs(r, weekdays), ...extraJobs, trial], tz: tz() });
   return trial.time;
 }
 

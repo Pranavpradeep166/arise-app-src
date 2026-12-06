@@ -5,6 +5,7 @@ import { Avatar, Embers, Radar } from '../components/art';
 import { Bar, Flourish, NeonPath, Panel, PressScale } from '../components/ui';
 import { Achievement, achievements } from '../lib/achievements';
 import { weekStart } from '../lib/checkin';
+import { jobClass } from '../lib/feats';
 import { STATS, STAT_LABEL, addDays, parseDay, rankInfo, statValue } from '../lib/game';
 import { required } from '../lib/quests';
 import { useStore, useTodayPlan, useWeekPlan } from '../lib/store';
@@ -59,6 +60,7 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
   if (!s.profile || !plan) return null;
 
   const rank = rankInfo(s.rank.earned);
+  const job = jobClass(s.statXp, s.level.level);
   const done = new Set(s.done[s.today] ?? []);
   const must = required(plan.quests); // Mind quests are a bonus and don't count toward the day
   const completed = must.filter((q) => done.has(q.id)).length;
@@ -105,6 +107,7 @@ export function Dashboard({ onOpenQuests }: { onOpenQuests: () => void }) {
         </Text>
         <Text style={styles.rankLine}>
           Rank {rank.rank}, {rank.title}
+          {job.name !== 'Novice' ? `, ${job.name}` : ''}
         </Text>
         {s.title ? <Text style={styles.titleLine}>{s.title}</Text> : null}
       </View>

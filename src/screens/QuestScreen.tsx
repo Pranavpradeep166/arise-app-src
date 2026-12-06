@@ -1,8 +1,11 @@
 import { DailyChest, RecordModal, SetLogger, StreakFlame, TrialCard } from '../components/Motivation';
 import { SystemBriefing } from '../components/SystemBriefing';
 import { DailyHabits } from '../components/Habits';
+import { QuestTiles, Tile } from '../components/QuestTiles';
+import { EMERGENCY_UNTIL, clock, emergencyFor, emergencyState, EMERGENCY_FROM } from '../lib/emergency';
+import { EmergencyQuest, FeelingDown, SupportLine } from '../components/Boosts';
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -34,6 +37,13 @@ export function QuestScreen() {
   const [pop, setPop] = useState<{ id: string; key: number } | null>(null);
   const [logging, setLogging] = useState<string | null>(null); // training quest whose sets are open
   const [record, setRecord] = useState<Record_ | null>(null);
+  const scroller = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void; getInnerViewNode: () => unknown } | null>(null);
+  // Sections are measured when a tile is tapped, since content above them changes size as you tick things.
+  type Measurable = { measureLayout: (rel: unknown, ok: (x: number, y: number) => void, fail?: () => void) => void };
+  const nodes = useRef<Record<string, Measurable | null>>({});
+  const at = (key: string) => (el: unknown) => {
+    nodes.current[key] = el as Measurable | null;
+  };
   if (!plan || !s.profile) return null;
 
   const done = new Set(s.done[s.today] ?? []);
@@ -42,6 +52,37 @@ export function QuestScreen() {
   const completed = must.filter((q) => done.has(q.id)).length;
   const cleared = s.cleared.includes(s.today);
   const heroAccent = cleared ? colors.gold : colors.primary;
+
+  const count = (kinds: QuestKind[]) => {
+    const qs = plan.quests.filter((q) => kinds.includes(q.kind));
+    return { done: qs.filter((q) => done.has(q.id)).length, total: qs.length };
+  };
+  const ticked = new Set(s.habitLog[s.today] ?? []);
+  const em = s.ai.device ? emergencyFor(s.today, s.ai.device) : null;
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const emDone = !!em && done.has(em.quest.id);
+  const emNote = emDone
+    ? `Cleared: +${em!.quest.xp} XP`
+    : em && emergencyState(em, nowMin) === 'open'
+      ? `Active now: ${em.quest.title}, double XP`
+      : em && emergencyState(em, nowMin) === 'expired'
+        ? 'Closed for today'
+        : nowMin < EMERGENCY_UNTIL
+          ? `May strike between ${clock(EMERGENCY_FROM)} and ${clock(EMERGENCY_UNTIL)}`
+          : 'Quiet for today';
+  const tiles: Tile[] = [
+    { key: 'training', icon: 'strength', label: 'Strength', ...count(['training']), accent: colors.primary },
+    { key: 'mind', icon: 'mind', label: 'Intelligence', ...count(['mind']), accent: colors.arcane },
+    { key: 'habits', icon: 'discipline', label: 'Discipline', done: s.habits.filter((h) => ticked.has(h.id)).length, total: s.habits.length, accent: colors.gold },
+    { key: plan.quests.some((q) => q.kind === 'recovery') ? 'recovery' : 'nutrition', icon: 'fuel', label: 'Fuel & Recovery', ...count(['recovery', 'nutrition']), accent: colors.azure },
+    { key: 'emergency', icon: 'emergency', label: 'Emergency Quests', done: 0, total: 0, note: emNote, accent: colors.danger, wide: true },
+  ].filter((t) => t.total > 0 || t.key === 'emergency') as Tile[];
+  const jump = (key: string) => {
+    const node = nodes.current[key];
+    const inner = scroller.current?.getInnerViewNode();
+    if (!node || !inner) return;
+    node.measureLayout(inner, (_x, y) => scroller.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => {});
+  };
 
   const toggle = (q: Quest) => {
     const completing = !done.has(q.id);
@@ -60,7 +101,7 @@ export function QuestScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scroller as never} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <Text style={styles.date}>{parseDay(s.today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
       <View style={styles.titleRow}>
         <Text style={[styles.title, { flex: 1 }]} accessibilityRole="header">
@@ -98,12 +139,19 @@ export function QuestScreen() {
           {cleared ? `+${DAY_CLEAR_BONUS} XP bonus earned` : `Clear every quest for +${DAY_CLEAR_BONUS} XP · Mind is a bonus`}
         </Text>
         {s.missedYesterday && !cleared ? <Text style={styles.warning}>You missed yesterday, so a penalty quest was added.</Text> : null}
+        <SupportLine />
         <StreakFlame />
       </Panel>
 
+      <QuestTiles tiles={tiles} onJump={jump} />
+
+      <View ref={at('emergency')}>
+        <EmergencyQuest allQuests={plan.quests} />
+      </View>
       <DailyChest />
       <TrialCard />
       <SystemBriefing />
+      <FeelingDown />
 
       {!plan.isTraining && week?.next ? (
         <Panel title="Next Session" style={{ marginTop: space.xl }}>
@@ -121,7 +169,7 @@ export function QuestScreen() {
         if (!qs.length) return null;
         const left = qs.filter((q) => !done.has(q.id)).length;
         return (
-          <View key={kind} style={{ marginTop: space.xl }}>
+          <View key={kind} style={{ marginTop: space.xl }} ref={at(kind)}>
             <View style={styles.sectionHead} accessibilityRole="header">
               <Svg width={12} height={12} viewBox="0 0 12 12">
                 <Path d="M6,0 L12,6 L6,12 L0,6 Z" fill={accent} />
@@ -162,7 +210,9 @@ export function QuestScreen() {
         );
       })}
 
-      <DailyHabits />
+      <View ref={at('habits')}>
+        <DailyHabits />
+      </View>
 
       <RecordModal record={record} onClose={() => setRecord(null)} />
       <View style={{ marginTop: space.xxl }}>

@@ -2,7 +2,7 @@
 // Daily habits: streaks, XP with the all-habits bonus, adding habits. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALL_HABITS_BONUS, DEFAULT_HABITS, HABIT_XP, Habit, cleanHabits, habitStreak, habitXp, newHabit } from '../src/lib/habits';
+import { PUSHUPS, withPushups, ALL_HABITS_BONUS, DEFAULT_HABITS, HABIT_XP, Habit, cleanHabits, habitStreak, habitXp, newHabit } from '../src/lib/habits';
 
 test('habit streak counts back from today, or from yesterday before today is ticked', () => {
   const log = { '2026-12-05': ['a'], '2026-12-06': ['a'], '2026-12-07': ['a', 'b'] };
@@ -37,4 +37,11 @@ test('old saves get the default habits; a saved empty list stays empty', () => {
   assert.equal(cleanHabits(undefined), DEFAULT_HABITS);
   assert.deepEqual(cleanHabits([]), []);
   assert.equal(DEFAULT_HABITS.some((h) => /cold/i.test(h.title)), false);
+});
+
+test('push-ups reach older saves once, and stay removed after that', () => {
+  const old: Habit[] = [{ id: 'h-sunlight', title: 'Sun', group: 'body' }, { id: 'h-reading', title: 'Read', group: 'mind' }];
+  assert.deepEqual(withPushups(old, undefined).map((h) => h.id), ['h-sunlight', 'h-pushups', 'h-reading']);
+  assert.equal(withPushups(old, 2), old);
+  assert.equal(DEFAULT_HABITS.filter((h) => h.id === PUSHUPS.id).length, 1);
 });

@@ -6,6 +6,7 @@ import Svg from 'react-native-svg';
 import { IconName, TabIcon } from '../components/art';
 import { LevelUp } from '../components/LevelUp';
 import { RankUp } from '../components/Motivation';
+import { TitleUnlock } from '../components/Boosts';
 import { chamfer, NeonPath } from '../components/ui';
 import { WeeklyCheckin } from '../components/WeeklyCheckin';
 import { needsCheckin } from '../lib/checkin';
@@ -91,6 +92,7 @@ export default function Home() {
 
       <LevelUp level={s.levelUp} onClose={s.dismissLevelUp} />
       <RankUp />
+      <TitleUnlock />
       {showCheckin ? <WeeklyCheckin onSubmitted={() => setCheckinPinned(true)} onClose={() => setCheckinClosed(true)} /> : null}
     </View>
   );

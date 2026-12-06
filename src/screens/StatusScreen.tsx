@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Emblem } from '../components/art';
 import { Bar, Chip, Group, Panel, PressScale } from '../components/ui';
+import { featProgress, jobClass } from '../lib/feats';
 import { FOCUS_INFO, GOAL_INFO, STATS, STAT_LABEL, Stat, bmi, classFor, rankInfo, statValue } from '../lib/game';
 import { RANK_ORDER, TRIALS } from '../lib/progress';
 import { nextRankLine } from '../components/Motivation';
 import { Reminders } from '../lib/reminders';
-import { useStore } from '../lib/store';
+import { featFactsOf, useStore } from '../lib/store';
 import { AI_MODEL_LABEL, AiModel } from '../lib/system';
 import { colors, fonts, space, type } from '../lib/theme';
 
@@ -31,6 +32,8 @@ export function StatusScreen() {
   if (!s.profile) return null;
   // Your rank is earned through trials; your level only opens the next one.
   const rank = rankInfo(s.rank.earned);
+  const job = jobClass(s.statXp, s.level.level);
+  const feats = featProgress(featFactsOf(s, s.today));
   const nextCode = RANK_ORDER[RANK_ORDER.indexOf(rank.rank) + 1];
   const nr = nextCode ? rankInfo(nextCode) : undefined;
   const trialLine = nextRankLine(s);
@@ -69,6 +72,12 @@ export function StatusScreen() {
         )}
       </Panel>
 
+      <Panel title="Job Class" accent={colors.arcane} style={{ marginTop: space.xl }}>
+        <Text style={styles.jobName}>{job.name}</Text>
+        {job.stats.length ? <Text style={styles.jobStats}>{job.stats.map((k) => STAT_LABEL[k]).join(' + ')}</Text> : null}
+        <Text style={styles.jobAbout}>{job.about}</Text>
+      </Panel>
+
       {s.titles.length ? (
         <>
           <Text style={styles.section} accessibilityRole="header">
@@ -82,6 +91,22 @@ export function StatusScreen() {
           </View>
         </>
       ) : null}
+
+      <Text style={styles.section} accessibilityRole="header">
+        Feats
+      </Text>
+      <Group inset={16}>
+        {feats.map((f) => (
+          <View key={f.title} style={styles.feat} accessible accessibilityLabel={`${f.title}. ${f.desc}. ${f.earned ? 'Earned' : `${f.n} of ${f.goal}`}`}>
+            <View style={styles.attrHead}>
+              <Text style={[styles.attrName, { color: f.earned ? colors.gold : colors.text }]}>{f.title}</Text>
+              <Text style={styles.attrVal}>{f.earned ? 'Earned' : `${f.n} / ${f.goal}`}</Text>
+            </View>
+            <Text style={styles.attrHint}>{f.desc}. Unlocks the title.</Text>
+            {f.earned ? null : <Bar value={f.n / f.goal} color={colors.gold} height={3} />}
+          </View>
+        ))}
+      </Group>
 
       <View style={styles.statStrip}>
         <Stat2 value={s.xp.toLocaleString()} label="Total XP" />
@@ -117,7 +142,7 @@ export function StatusScreen() {
         Profile
       </Text>
       <Group inset={16}>
-        <Row k="Class" v={classFor(s.profile)} />
+        <Row k="Build" v={classFor(s.profile)} />
         <Row k="Goal" v={GOAL_INFO[s.profile.goal].label} />
         <Row k="Focus" v={FOCUS_INFO[s.profile.focus].label} />
         <Row k="Training" v={`${s.profile.days} days · ${s.profile.equipment === 'gym' ? 'Gym' : 'Home'}`} />
@@ -235,6 +260,10 @@ const styles = StyleSheet.create({
   attrName: { ...type.body, color: colors.text },
   attrVal: { fontFamily: fonts.display, fontSize: 20, color: colors.text, ...type.num },
   attrHint: { ...type.sub, fontSize: 12, color: colors.muted },
+  feat: { paddingVertical: 12, paddingHorizontal: space.md, gap: 4 },
+  jobName: { fontFamily: fonts.displayHeavy, fontSize: 26, color: colors.text },
+  jobStats: { fontSize: 12, fontWeight: '700', color: colors.arcane, marginTop: 2 },
+  jobAbout: { ...type.sub, color: colors.textDim, marginTop: space.sm },
 
   voiceSub: { ...type.sub, fontSize: 13, color: colors.muted, marginTop: 2 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingHorizontal: space.lg },

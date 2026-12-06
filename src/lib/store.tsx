@@ -29,7 +29,12 @@ import {
   streakWithFreezes,
 } from './progress';
 import { Rank, rankFor } from './game';
-import { DEFAULT_HABITS, HABIT_STAT, Habit, HabitGroup, HabitLog, cleanHabits, habitXp, newHabit } from './habits';
+import { earnedFeats, FeatFacts } from './feats';
+import { emergencyFor } from './emergency';
+import { longestStreak } from './achievements';
+import { skillProgress } from './skills';
+import { setExtraJobs } from './webpush';
+import { DEFAULT_HABITS, HABIT_STAT, Habit, HabitGroup, HabitLog, HABITS_VERSION, cleanHabits, habitStreak, withPushups, habitXp, newHabit } from './habits';
 
 const STORAGE_KEY = 'arise:v1';
 /** Copy of the save as it was when the app last opened cleanly: a fallback if the main save is ever damaged. */
@@ -63,6 +68,7 @@ type Data = {
   records: Record_[];
   habits: Habit[]; // your daily habit list, editable
   habitLog: HabitLog;
+  habitsV: number; // which default-habit additions this save has had
 };
 
 export type Record_ = { date: string; id: string; title: string; set: SetLog };
@@ -93,6 +99,7 @@ const EMPTY: Data = {
   records: [],
   habits: DEFAULT_HABITS,
   habitLog: {},
+  habitsV: HABITS_VERSION,
 };
 
 type Store = Data & {
@@ -104,6 +111,8 @@ type Store = Data & {
   dismissLevelUp: () => void;
   rankUp: Rank | null; // set when a trial is cleared, cleared by the UI
   dismissRankUp: () => void;
+  titleUnlock: string | null; // set when a feat title is earned, cleared by the UI
+  dismissTitleUnlock: () => void;
   /** Opens today's chest. Returns what was inside, or null if it was already opened. */
   openDailyChest: () => ChestReward | null;
   setTitle: (t: string | null) => void;
@@ -170,7 +179,8 @@ export function hydrate(raw: unknown, today: string): { data: Data; migrated: bo
       rank: saved.rank?.earned ? saved.rank : { earned: rankFor(levelFromXp(saved.xp ?? 0).level).rank, trialSince: null },
       lifts: saved.lifts && typeof saved.lifts === 'object' ? saved.lifts : {},
       records: Array.isArray(saved.records) ? saved.records : [],
-      habits: cleanHabits(saved.habits),
+      habits: withPushups(cleanHabits(saved.habits), saved.habits ? saved.habitsV : HABITS_VERSION),
+      habitsV: HABITS_VERSION,
       habitLog: saved.habitLog && typeof saved.habitLog === 'object' && !Array.isArray(saved.habitLog) ? saved.habitLog : {},
     },
   };
@@ -184,6 +194,24 @@ const parse = (raw: string | null) => {
     return undefined; // damaged
   }
 };
+
+/** What the feat titles are counted from. */
+export function featFactsOf(d: Data, today: string): FeatFacts {
+  const h = historyOf(d, today);
+  const legDays = Object.entries(d.done).filter(([k, ids]) => ids.some((id) => id.startsWith('ex-')) && /legs|lower/i.test(h.slotOf(k) ?? '')).length;
+  const days = (pre: string) => Object.values(d.done).filter((ids) => ids.some((id) => id.startsWith(pre))).length;
+  const design = skillProgress(d.done).design;
+  return {
+    legDays,
+    dsaDays: days('int-dsa'),
+    designDone: design.done,
+    designTotal: design.total,
+    bestHabitStreak: Math.max(0, ...d.habits.map((x) => habitStreak(d.habitLog, x.id, today))),
+    emergencies: days('em-'),
+    records: d.records.length,
+    bestStreak: longestStreak(d.cleared),
+  };
+}
 
 /** First day that counts for the training queue and the adaptive rules. */
 export function sinceOf(d: Pick<Data, 'profile' | 'programSince'>, today: string) {
@@ -212,6 +240,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const [rankUp, setRankUp] = useState<Rank | null>(null);
+  const [titleUnlock, setTitleUnlock] = useState<string | null>(null);
   const [recoveredFromBackup, setRecovered] = useState(false);
   const loaded = useRef(false);
 
@@ -276,6 +305,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, rank: state }));
     if (promoted) setRankUp(promoted);
   }, [ready, today, data.xp, data.cleared, data.records, data.freezes.used, data.rank, !!data.profile]);
+
+  // Feat titles: add any newly earned one to your titles and show the unlock.
+  useEffect(() => {
+    if (!ready || !data.profile) return;
+    const fresh = earnedFeats(featFactsOf(data, today)).filter((t) => !data.titles.includes(t));
+    if (!fresh.length) return;
+    setData((d) => ({ ...d, titles: [...d.titles, ...fresh.filter((t) => !d.titles.includes(t))] }));
+    setTitleUnlock(fresh[0]);
+  }, [ready, today, data.done, data.records, data.habitLog, data.cleared, data.titles, !!data.profile]);
+
+  // Emergency Quests for the next 7 days go to the push server, so the surprise arrives as a notification.
+  useEffect(() => {
+    if (!ready || !data.profile || !data.ai.device) return;
+    const jobs = [];
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(today, i);
+      const e = emergencyFor(date, data.ai.device);
+      if (!e) continue;
+      const hh = String(Math.floor(e.opens / 60)).padStart(2, '0');
+      const mm = String(e.opens % 60).padStart(2, '0');
+      jobs.push({
+        days: [parseDay(date).getDay()],
+        time: `${hh}:${mm}`,
+        date,
+        title: 'Emergency Quest',
+        body: `${e.quest.title}. Double XP: +${e.quest.xp}. Open for 90 minutes.`,
+        tag: 'emergency',
+        urgent: true,
+      });
+    }
+    setExtraJobs(jobs);
+    syncPush(data.reminders, scheduleOf(data.profile).weekdays).catch(() => {});
+  }, [ready, today, data.ai.device, !!data.profile]);
 
   const saveProfile = useCallback((p: Omit<Profile, 'startDate'>) => {
     setData((d) => {
@@ -474,6 +536,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissLevelUp: () => setLevelUp(null),
       rankUp,
       dismissRankUp: () => setRankUp(null),
+      titleUnlock,
+      dismissTitleUnlock: () => setTitleUnlock(null),
       openDailyChest,
       setTitle,
       logSets,
@@ -497,7 +561,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importData,
       recoveredFromBackup,
     };
-  }, [data, ready, today, levelUp, rankUp, openDailyChest, setTitle, logSets, toggleHabit, addHabit, renameHabit, removeHabit, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
+  }, [data, ready, today, levelUp, rankUp, titleUnlock, openDailyChest, setTitle, logSets, toggleHabit, addHabit, renameHabit, removeHabit, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

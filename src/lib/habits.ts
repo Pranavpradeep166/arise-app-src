@@ -17,9 +17,13 @@ export const HABIT_GROUPS: { key: HabitGroup; title: string }[] = [
   { key: 'discipline', title: 'Discipline' },
 ];
 
+/** Added to everyone's list once (see withPushups), so it reaches saves made before it existed. */
+export const PUSHUPS: Habit = { id: 'h-pushups', title: '30 push-ups, any sets', group: 'body' };
+
 // Protein and water aren't here: the Fuel quests already track them, with targets from your weight.
 export const DEFAULT_HABITS: Habit[] = [
   { id: 'h-sunlight', title: '10 min morning sunlight', group: 'body' },
+  PUSHUPS,
   { id: 'h-no-outside-food', title: 'No outside food', group: 'body' },
   { id: 'h-no-sugar', title: 'No added sugar', group: 'body' },
   { id: 'h-sleep', title: 'Sleep 7.5+ hours', group: 'body' },
@@ -69,4 +73,12 @@ export function cleanHabits(raw: unknown): Habit[] {
   return raw.filter(
     (h): h is Habit => !!h && typeof h.id === 'string' && typeof h.title === 'string' && ['body', 'mind', 'discipline'].includes(h.group),
   );
+}
+
+/** Version 2 of the list added push-ups. Older saves get them once; removing them later sticks. */
+export const HABITS_VERSION = 2;
+export function withPushups(habits: Habit[], version: number | undefined): Habit[] {
+  if ((version ?? 1) >= 2 || habits.some((h) => h.id === PUSHUPS.id)) return habits;
+  const at = habits.findIndex((h) => h.group !== 'body');
+  return at < 0 ? [...habits, PUSHUPS] : [...habits.slice(0, at), PUSHUPS, ...habits.slice(at)];
 }

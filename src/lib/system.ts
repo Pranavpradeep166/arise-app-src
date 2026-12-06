@@ -15,7 +15,7 @@ export const newDeviceId = () =>
 
 export const DEFAULT_AI: AiSettings = { on: true, model: 'haiku', device: '' };
 
-export async function askSystem(ai: AiSettings, kind: 'briefing' | 'verdict', facts: unknown): Promise<SystemText | null> {
+export async function askSystem(ai: AiSettings, kind: 'briefing' | 'verdict' | 'lift', facts: unknown): Promise<SystemText | null> {
   if (!ai.on || !ai.device) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 25_000);
