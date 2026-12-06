@@ -1,5 +1,6 @@
 import { DailyChest, RecordModal, SetLogger, StreakFlame, TrialCard } from '../components/Motivation';
 import { SystemBriefing } from '../components/SystemBriefing';
+import { DailyHabits } from '../components/Habits';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -160,6 +161,8 @@ export function QuestScreen() {
           </View>
         );
       })}
+
+      <DailyHabits />
 
       <RecordModal record={record} onClose={() => setRecord(null)} />
       <View style={{ marginTop: space.xxl }}>

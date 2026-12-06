@@ -29,6 +29,7 @@ import {
   streakWithFreezes,
 } from './progress';
 import { Rank, rankFor } from './game';
+import { DEFAULT_HABITS, HABIT_STAT, Habit, HabitGroup, HabitLog, cleanHabits, habitXp, newHabit } from './habits';
 
 const STORAGE_KEY = 'arise:v1';
 /** Copy of the save as it was when the app last opened cleanly: a fallback if the main save is ever damaged. */
@@ -60,6 +61,8 @@ type Data = {
   rank: RankState; // the rank you've earned through trials (your level only opens the trial)
   lifts: LiftLog; // logged sets per exercise
   records: Record_[];
+  habits: Habit[]; // your daily habit list, editable
+  habitLog: HabitLog;
 };
 
 export type Record_ = { date: string; id: string; title: string; set: SetLog };
@@ -88,6 +91,8 @@ const EMPTY: Data = {
   rank: { earned: 'E', trialSince: null },
   lifts: {},
   records: [],
+  habits: DEFAULT_HABITS,
+  habitLog: {},
 };
 
 type Store = Data & {
@@ -102,6 +107,10 @@ type Store = Data & {
   /** Opens today's chest. Returns what was inside, or null if it was already opened. */
   openDailyChest: () => ChestReward | null;
   setTitle: (t: string | null) => void;
+  toggleHabit: (id: string) => void;
+  addHabit: (title: string, group: HabitGroup) => boolean;
+  renameHabit: (id: string, title: string) => void;
+  removeHabit: (id: string) => void;
   /** Saves today's sets for a training quest, ticks it, and returns true when it's a personal record. */
   logSets: (q: Quest, sets: SetLog[], allQuests: Quest[]) => boolean;
   saveProfile: (p: Omit<Profile, 'startDate'>) => void;
@@ -161,6 +170,8 @@ export function hydrate(raw: unknown, today: string): { data: Data; migrated: bo
       rank: saved.rank?.earned ? saved.rank : { earned: rankFor(levelFromXp(saved.xp ?? 0).level).rank, trialSince: null },
       lifts: saved.lifts && typeof saved.lifts === 'object' ? saved.lifts : {},
       records: Array.isArray(saved.records) ? saved.records : [],
+      habits: cleanHabits(saved.habits),
+      habitLog: saved.habitLog && typeof saved.habitLog === 'object' && !Array.isArray(saved.habitLog) ? saved.habitLog : {},
     },
   };
 }
@@ -384,6 +395,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [data.lifts, data.done, today, toggleQuest],
   );
 
+  const toggleHabit = useCallback(
+    (id: string) => {
+      setData((d) => {
+        const habit = d.habits.find((h) => h.id === id);
+        if (!habit) return d;
+        const got = habitXp(d.habitLog[today] ?? [], d.habits, id);
+        const xp = Math.max(0, d.xp + got.xp);
+        const stat = HABIT_STAT[habit.group];
+        if (levelFromXp(xp).level > levelFromXp(d.xp).level) setLevelUp(levelFromXp(xp).level);
+        return {
+          ...d,
+          xp,
+          statXp: { ...d.statXp, [stat]: Math.max(0, d.statXp[stat] + got.xp) },
+          habitLog: { ...d.habitLog, [today]: got.ticked },
+        };
+      });
+    },
+    [today],
+  );
+
+  const addHabit = useCallback((title: string, group: HabitGroup) => {
+    if (!title.trim()) return false;
+    setData((d) => {
+      const h = newHabit(title, group, d.habits);
+      return h ? { ...d, habits: [...d.habits, h] } : d;
+    });
+    return true;
+  }, []);
+
+  const renameHabit = useCallback((id: string, title: string) => {
+    const t = title.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (t) setData((d) => ({ ...d, habits: d.habits.map((h) => (h.id === id ? { ...h, title: t } : h)) }));
+  }, []);
+
+  // Past ticks stay in the log (XP already earned is kept); the habit just leaves the list.
+  const removeHabit = useCallback((id: string) => setData((d) => ({ ...d, habits: d.habits.filter((h) => h.id !== id) })), []);
+
   const toggleMute = useCallback(() => setData((d) => ({ ...d, muted: !d.muted })), []);
   useEffect(() => sfx.setMuted(data.muted), [data.muted]);
 
@@ -429,6 +477,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openDailyChest,
       setTitle,
       logSets,
+      toggleHabit,
+      addHabit,
+      renameHabit,
+      removeHabit,
       saveProfile,
       toggleQuest,
       logWeight,
@@ -445,7 +497,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importData,
       recoveredFromBackup,
     };
-  }, [data, ready, today, levelUp, rankUp, openDailyChest, setTitle, logSets, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
+  }, [data, ready, today, levelUp, rankUp, openDailyChest, setTitle, logSets, toggleHabit, addHabit, renameHabit, removeHabit, saveProfile, toggleQuest, logWeight, rateSession, setReminders, snoozeCheckin, toggleMute, saveVerdict, setAi, saveBriefing, reset, exportData, importData, recoveredFromBackup]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
