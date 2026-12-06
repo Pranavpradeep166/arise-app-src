@@ -314,3 +314,15 @@ export const sessionSize = (slot: TrainingSlot, equipment: Equipment, focus: Foc
 
 /** Lower-body work builds AGI, upper-body work builds STR. */
 export const isLowerBody = (focus: string) => /glute|quad|hamstring|calf|calves|adductor|leg/i.test(focus);
+
+/** Every exercise the program can give, with its focus, for looking up past sessions by quest id. */
+export function exerciseCatalog(): Exercise[] {
+  const out: Exercise[] = [];
+  for (const table of [GYM, HOME])
+    for (const list of Object.values(table))
+      for (const [title, detail, focus, , alt] of list) {
+        out.push({ title, detail, focus });
+        if (alt) out.push({ title: alt[0], detail: alt[1], focus: alt[2] });
+      }
+  return out;
+}

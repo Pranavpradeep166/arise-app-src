@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, Label, Mono, Panel } from '../components/ui';
+import { router } from 'expo-router';
+import { BodyMap, useMuscles, weakSpots } from '../components/MuscleMap';
+import { Button, Label, Mono, Panel, PressScale } from '../components/ui';
 import { weeklyTrend } from '../lib/adaptive';
 import { formatPace, nutritionTargets, parseDay } from '../lib/game';
 import { useStore } from '../lib/store';
@@ -8,6 +10,7 @@ import { colors, fonts, radius, space, type } from '../lib/theme';
 
 export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () => void; onReminders: () => void }) {
   const s = useStore();
+  const muscles = useMuscles();
   const [input, setInput] = useState('');
   if (!s.profile) return null;
 
@@ -46,7 +49,9 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
         Body
       </Text>
 
-      <Panel title="Weight" style={{ marginTop: space.lg }}>
+      <MuscleCard scores={muscles} />
+
+      <Panel title="Weight" style={{ marginTop: space.xl }}>
         <View style={styles.bigRow}>
           <View>
             <Mono style={styles.big}>{current.toFixed(1)}</Mono>
@@ -86,9 +91,7 @@ export function BodyScreen({ onEditProfile, onReminders }: { onEditProfile: () =
             <Text style={styles.logText}>Log</Text>
           </Pressable>
         </View>
-        <Text style={styles.note}>
-          Weigh in the morning, after the toilet, before food. Target pace: {formatPace(t.paceKg)} per week.
-        </Text>
+        <Text style={styles.note}>Weigh in the morning, after the toilet, before food. Target pace: {formatPace(t.paceKg)} per week.</Text>
 
         {recent.length ? (
           <View style={{ marginTop: space.md }}>
@@ -151,7 +154,32 @@ function Tile({ label, value, unit, color }: { label: string; value: string; uni
   );
 }
 
+/** The body map at a glance, opening the full Muscle Map. */
+function MuscleCard({ scores }: { scores: ReturnType<typeof useMuscles> }) {
+  const top = [...scores].sort((a, b) => b.points - a.points)[0];
+  const weak = weakSpots(scores)[0];
+  return (
+    <PressScale
+      onPress={() => router.push('/muscles')}
+      accessibilityRole="button"
+      accessibilityLabel="Open Muscle Map"
+      style={{ marginTop: space.lg }}
+    >
+      <Panel title="Muscle Map">
+        <BodyMap scores={scores} />
+        <Text style={styles.note}>
+          {!top || top.points === 0
+            ? 'Complete a workout and each muscle starts earning points.'
+            : `Strongest: ${top.name}, Lv ${top.level}.${weak ? ` Bring up: ${weak.name}.` : ''}`}
+        </Text>
+        <Text style={styles.mapLink}>Open Muscle Map ›</Text>
+      </Panel>
+    </PressScale>
+  );
+}
+
 const styles = StyleSheet.create({
+  mapLink: { fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, color: colors.primary, marginTop: space.sm, minHeight: 24 },
   verdictHead: { fontFamily: fonts.display, color: colors.text, fontSize: 18 },
   kicker: { ...type.section, color: colors.muted },
   logText: { fontFamily: fonts.display, color: colors.primary, fontSize: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
@@ -162,7 +190,14 @@ const styles = StyleSheet.create({
   delta: { fontSize: 18, fontWeight: '800' },
   chart: { flexDirection: 'row', height: 70, gap: 4, marginTop: space.lg, alignItems: 'flex-end' },
   barCol: { flex: 1, height: '100%', justifyContent: 'flex-end' },
-  chartBar: { backgroundColor: `${colors.primary}66`, borderTopWidth: 2, borderTopColor: colors.glow, borderTopLeftRadius: 3, borderTopRightRadius: 3, minHeight: 4 },
+  chartBar: {
+    backgroundColor: `${colors.primary}66`,
+    borderTopWidth: 2,
+    borderTopColor: colors.glow,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    minHeight: 4,
+  },
   inputRow: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
   input: {
     flex: 1,

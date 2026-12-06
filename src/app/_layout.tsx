@@ -88,6 +88,7 @@ export default function RootLayout() {
                 <Stack.Screen name="reminders" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
                 <Stack.Screen name="plan" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
                 <Stack.Screen name="skills" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
+                <Stack.Screen name="muscles" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
                 <Stack.Screen name="backup" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.bg } }} />
               </Stack>
             ) : null}
