@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Mode } from '../lib/adaptive';
 import { addDays, levelFromXp, parseDay, rankInfo } from '../lib/game';
 import { ChestReward, SetLog, TRIALS, activeTrial, chestReward, setScore, suggestSets, trialProgress } from '../lib/progress';
@@ -86,18 +86,67 @@ export function DailyChest() {
 // ---------- Streak flame ----------
 
 /** The streak as a flame that grows with it, plus banked freezes. */
+// A flat three-layer flame drawn in code: red outside, orange, then a yellow core, with a soft glow.
+// It flickers gently while the streak is alive, turns gold-hot at 7 days, and goes grey with no streak.
+const FLAME_OUTER = 'M14,1 C17,6 22,9 24,14 C26,19 26,22 26,24 C26,30 20,33 14,33 C8,33 2,30 2,24 C2,19 5,15 7,12 C7.5,15 9,17 10.5,17 C9.5,12 11,6 14,1 Z';
+const FLAME_MID = 'M14,12 C16,16 21,19 21,25 C21,29 18,32 14,32 C10,32 7,29 7,25 C7,21 10,19 11,17 C11.5,19 12.5,20 13,20 C12.5,17 13,15 14,12 Z';
+const FLAME_CORE = 'M14,20 C16,23 18,24.5 18,27.5 C18,30 16.2,32 14,32 C11.8,32 10,30 10,27.5 C10,25 12.5,23 14,20 Z';
+
+export function FlameIcon({ streak, size = 34 }: { streak: number; size?: number }) {
+  const alive = streak > 0;
+  const blazing = streak >= 7;
+  const [outer, mid, core] = alive ? ['#E5483D', '#FF8A3D', '#FFD45A'] : [colors.muted, colors.muted, colors.muted];
+  const glow = blazing ? colors.gold : '#FF6A3D';
+  const w = (size * 36) / 38;
+  return (
+    <Svg width={w} height={size} viewBox="-4 -2 36 38">
+      <Defs>
+        <RadialGradient id="flameGlow" cx="14" cy="24" r="17" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={glow} stopOpacity={alive ? (blazing ? 0.55 : 0.35) : 0} />
+          <Stop offset="1" stopColor={glow} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id="flameOuter" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={blazing ? '#FF6B3D' : outer} />
+          <Stop offset="1" stopColor={outer} />
+        </LinearGradient>
+      </Defs>
+      <Circle cx={14} cy={24} r={17} fill="url(#flameGlow)" />
+      <Path d={FLAME_OUTER} fill="url(#flameOuter)" opacity={alive ? 1 : 0.45} />
+      <Path d={FLAME_MID} fill={mid} opacity={alive ? 1 : 0.3} />
+      <Path d={FLAME_CORE} fill={core} opacity={alive ? 1 : 0.2} />
+    </Svg>
+  );
+}
+
 export function StreakFlame() {
   const s = useStore();
+  const reduced = useReducedMotion();
   const n = s.streak;
-  const hot = n >= 7 ? colors.gold : n > 0 ? colors.danger : colors.muted;
-  const scale = n === 0 ? 0.8 : Math.min(1.25, 0.9 + n / 40);
+  const size = n === 0 ? 30 : Math.min(44, 34 + n / 3);
   const frozenYesterday = s.freezes.used.includes(addDays(s.today, -1));
   return (
     <View style={styles.flameRow} accessibilityLabel={`${n}-day streak, ${s.freezes.count} streak freeze${s.freezes.count === 1 ? '' : 's'}`}>
-      <Svg width={28 * scale} height={34 * scale} viewBox="0 0 28 34">
-        <Path d="M14,1 C18,9 26,13 26,22 C26,29 20,33 14,33 C8,33 2,29 2,22 C2,16 6,13 8,8 C10,13 12,14 13,14 C12,9 12,5 14,1 Z" fill={`${hot}33`} stroke={hot} strokeWidth={1.6} />
-        <Path d="M14,16 C16,20 19,22 19,26 C19,29 17,31 14,31 C11,31 9,29 9,26 C9,23 12,21 14,16 Z" fill={hot} opacity={n ? 0.9 : 0.3} />
-      </Svg>
+      <Animated.View
+        style={
+          n && !reduced
+            ? {
+                transformOrigin: 'bottom',
+                animationName: {
+                  '0%': { transform: [{ scaleX: 1 }, { scaleY: 1 }] },
+                  '40%': { transform: [{ scaleX: 0.96 }, { scaleY: 1.06 }] },
+                  '70%': { transform: [{ scaleX: 1.02 }, { scaleY: 0.98 }] },
+                  '100%': { transform: [{ scaleX: 0.98 }, { scaleY: 1.04 }] },
+                },
+                animationDuration: '1800ms',
+                animationIterationCount: 'infinite',
+                animationDirection: 'alternate',
+                animationTimingFunction: 'ease-in-out',
+              }
+            : null
+        }
+      >
+        <FlameIcon streak={n} size={size} />
+      </Animated.View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.flameNum, { color: n ? colors.text : colors.muted }]}>{n ? `${n}-day streak` : 'No streak yet'}</Text>
         <Text style={styles.sub}>
