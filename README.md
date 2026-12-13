@@ -1,14 +1,30 @@
 # ARISE — You know your potential.
 
-A gamified fitness app built around a "System" that sets your daily quests. Clear quests, earn XP, level up, climb ranks E → S.
-Built for a **lean bulk + V-taper** goal (wide lats, capped shoulders, small waist).
+A gamified fitness and career-growth app built around a "System" that sets your daily quests. Clear quests, earn XP, level up, climb ranks E → S.
+
+## At a glance
+
+- **What it is:** a cross-platform app (iPhone, Android and an installable web app) that turns training, nutrition and skill-building into RPG-style quests, with a plan that adapts to how each workout felt and how your weight is trending.
+- **Built by:** me, solo — design, frontend, backend, deployment.
+- **Frontend:** React Native with Expo and Expo Router, TypeScript, Reanimated, react-native-svg (all art drawn in code).
+- **Backend:** a serverless Cloudflare Worker that hosts the web app, stores push subscriptions in KV, sends scheduled Web Push reminders, and proxies the Claude API for the in-app "System voice" (the API key stays server-side, with daily rate limits and an offline fallback).
+- **Quality:** Jest unit tests for the game rules and plan logic, type checks and lint, run in GitHub Actions CI.
+
+| Part | Where |
+|---|---|
+| Game rules (XP, ranks, calories) | `src/lib/game.ts` |
+| Adaptive training plan | `src/lib/adaptive.ts`, `src/lib/quests.ts` |
+| Push reminders and AI endpoint | `server/` |
+| Tests | `tests/` |
+
+## Details
 
 ## Run it on your iPhone (Expo Go)
 
 1. Install **Expo Go** from the App Store on your iPhone.
 2. On your Mac:
    ```bash
-   cd "/Users/pranav/Desktop/DF Projects/arise"
+   cd arise
    npx expo start
    ```
 3. Scan the QR code in the terminal with the iPhone **Camera** app → it opens in Expo Go.
