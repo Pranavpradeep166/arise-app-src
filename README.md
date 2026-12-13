@@ -8,7 +8,7 @@ A gamified fitness and career-growth app built around a "System" that sets your 
 - **Built by:** me, solo — design, frontend, backend, deployment.
 - **Frontend:** React Native with Expo and Expo Router, TypeScript, Reanimated, react-native-svg (all art drawn in code).
 - **Backend:** a serverless Cloudflare Worker that hosts the web app, stores push subscriptions in KV, sends scheduled Web Push reminders, and proxies the Claude API for the in-app "System voice" (the API key stays server-side, with daily rate limits and an offline fallback).
-- **Quality:** Jest unit tests for the game rules and plan logic, type checks and lint, run in GitHub Actions CI.
+- **Quality:** unit tests for the game rules and plan logic (Node test runner via `tsx`), run on every push in GitHub Actions; type checks and lint locally.
 
 | Part | Where |
 |---|---|
